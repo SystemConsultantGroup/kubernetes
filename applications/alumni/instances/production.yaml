@@ -11,5 +11,5 @@ admin:
 be:
   source:
     repository: https://github.com/SystemConsultantGroup/skku-alumni-backend.git
-    revision: 6386c0a8bba8e5d09b27d3e94f45acd9aabe2286
-  image: ghcr.io/systemconsultantgroup/alumni-platform-be@sha256:385fc1ee07a69756519a2c7afd3c5b520b03d66f6db0d1e9dd01f106e12ac620
+    revision: c1d61ad340b94a1281f2c538cd0c5a0ee7b95499
+  image: ghcr.io/systemconsultantgroup/alumni-platform-be@sha256:0828b44843b4a96a4859cbffe2f060844865b82b25d20e1afad4733c4b0210d4
