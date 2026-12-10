@@ -1,0 +1,10 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: individual-obinox-discord-bot
+resources:
+  - bot.yaml
+  - vault.yaml
+images:
+  - name: obinox/xpenchan
+    newName: docker.io/obinox/xpenchan
+    digest: sha256:9a92888a419ed7bb0cfe41fabae0925b3f6e22d45c702b8d5d2a0834399dcbb3
