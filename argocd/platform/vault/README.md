@@ -145,10 +145,11 @@ shell history, command output, or documentation.
 
 The dedicated `mysql-backups` Kubernetes-auth role accepts only the
 `mysql/mysql-backup-vault-auth` ServiceAccount and can read only
-`kv/data/platform/mysql/s3`. The MySQL `ExternalSecret` maps the MinIO access
-key properties from that path into the Operator-compatible
-`mysql/mysql-backup-s3` Secret. It never uses the namespace-wildcard managed
-application role.
+`kv/data/platform/mysql/s3`. Separate `ExternalSecret` resources map the central
+MinIO and alumni R2 keys into `mysql/mysql-backup-s3` and `mysql/mysql-alumni-r2`,
+respectively. Both use the dedicated role, not the namespace-wildcard managed
+application role. See [MySQL backup setup](../mysql/README.md#alumni-cloudflare-r2)
+before adding or rotating the R2 credentials.
 
 The bootstrap script records this policy and role for a new Vault. Because the
 initial root token has been revoked, changes to their live definitions require

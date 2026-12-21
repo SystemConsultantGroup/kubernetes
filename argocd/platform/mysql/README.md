@@ -68,29 +68,45 @@ compatibility settings, and the `+09:00` timezone are explicit. DNS hostname
 resolution is disabled to avoid Kubernetes reverse-lookup delays, so grants must
 use `%` or address patterns instead of DNS hostnames.
 
-Both clusters use the independent MinIO S3 API at
-`https://api.minio.scg.skku.ac.kr`, with separate `pxc-central` and `pxc-alumni`
-buckets. A dedicated Vault Kubernetes-auth role can read only
-`kv/platform/mysql/s3`; External Secrets maps its two access-key properties into
-the shared `mysql-backup-s3` Secret. The MinIO policy is limited to those two
-buckets and excludes object deletion, Governance bypass, KMS, and administrative
-access.
+Both clusters schedule daily full backups in the Operator's configured timezone
+and collect binary logs every 60 seconds for point-in-time recovery (PITR).
+A ready database does not imply working backups. MinIO is unavailable; do not
+count historical backup records as recoverable without checking the objects.
 
-The buckets use versioning, 14-day Governance retention, and lifecycle expiry.
-Operator-side remote deletion retention remains disabled because deleting a
-required full backup or binlog can break PITR. The on-demand full backups have
-been restored successfully into disposable PXC 8.0 and 8.4 clusters. A fresh
-full backup with PITR enabled was then used for timestamp-restore proofs on both
-clusters; each restored the post-backup marker and excluded a later marker. The
-live clusters now run staggered daily full backups (central at 02:00 and alumni
-at 03:00) and upload PITR binlogs every 60 seconds. The cron schedules use the
-Operator's configured timezone; the first scheduled executions remain pending.
-MinIO is the only backup tier, so loss of the MinIO system remains an accepted
-residual risk.
+### Alumni: Cloudflare R2
 
-The first scheduled backups and PITR upload health remain operational gates.
-Confirm each scheduled backup reaches `Succeeded`, inspect PITR uploader errors
-and binlog gaps, and verify that MinIO lifecycle rules expire non-current
-versions and delete markers as intended. The functional backup and PITR restore
-proof has passed, but production recovery readiness is not final until those
-scheduled-run and lifecycle checks are recorded.
+**Before merging the switch to `r2`**, prepare the credential source. Argo CD
+reconciles `main` automatically.
+
+1. Use the private `pxc-alumni` bucket in the Cloudflare account from
+   [`state.yaml`](../../../state.yaml). Reserve it for this cluster. The S3
+   endpoint uses the account ID, path-style addressing and region `auto`.
+1. Create an [R2 account token](https://developers.cloudflare.com/r2/api/tokens/)
+   with **Object Read & Write** restricted to `pxc-alumni`. Do not use an
+   account-wide administration token or a workstation key.
+1. Add `ALUMNI_R2_ACCESS_KEY_ID` and `ALUMNI_R2_SECRET_ACCESS_KEY` to the
+   existing Vault entry `kv/platform/mysql/s3`, preserving both `MINIO_*`
+   properties. External Secrets maps only the R2 pair into `mysql-alumni-r2`
+   in the `mysql` namespace.
+
+After sync, check that `mysql-alumni-r2` is Ready and the binlog collector is
+healthy. Request a fresh full backup using storage `r2` rather than waiting for
+03:00. The new recovery window cannot bridge gaps in the old MinIO history.
+Verify the full backup and the next scheduled backup reach `Succeeded`,
+`status.latestRestorableTime` advances, and no `BinlogGapDetected` condition
+is reported. Prove both a full restore and a timestamp restore into a disposable
+cluster before relying on R2. Verify that the timestamp restore includes an
+earlier marker and excludes a later one.
+
+Keep Operator-side remote deletion disabled. R2 does not inherit MinIO's
+versioning or retention settings. Before enabling lifecycle expiry, verify
+that the oldest required full backup and all subsequent binlogs survive.
+Do not apply a blanket [bucket lock](https://developers.cloudflare.com/r2/buckets/bucket-locks/)
+to keys the collector needs to overwrite.
+
+### Central: legacy MinIO
+
+`central` still targets `pxc-central` on MinIO at 02:00 using `mysql-backup-s3`.
+Its backups and PITR remain unprotected while MinIO is unavailable. Do not
+redirect it to the Alumni bucket or remove its credentials as part of the
+Alumni migration.
