@@ -55,11 +55,12 @@ fe:
 ```
 
 In `example-production`, Service `example-fe` forwards port 80 to container
-port 8080. `domain` adds a public HTTPS route here. Confirm DNS ownership and
-[certificate coverage](../argocd/charts/application/README.md#production-domains)
-before adding a hostname. The active
-[ExternalDNS configuration](../argocd/platform/external-dns-scg.sh/values.yaml)
-only manages `scg.sh`.
+port 8080. `domain` adds a public HTTPS route and selects the
+[certificate issuer](../argocd/charts/application/README.md#production-domains)
+automatically. Confirm DNS ownership before adding a hostname.
+[ExternalDNS](../argocd/platform/external-dns-scg.sh/values.yaml) publishes
+only `scg.sh` records. For `scg.skku.ac.kr`, ask the platform team to authorize
+the exact hostname before merge and coordinate the address change separately.
 
 The [example application](example/README.md) also demonstrates a
 readiness probe and [HTML injection](../argocd/charts/application/README.md#httpinject).

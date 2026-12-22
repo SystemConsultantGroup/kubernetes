@@ -56,7 +56,7 @@ kubectl --context admin@scg get gateway public -n gateway-system \
 A/AAAA records alone do not validate certificates. For `zerossl-bindizr`
 DNS-01 updates, verify the narrowly scoped TSIG key, Vault secret and Vault
 authentication role using the
-[cert-manager procedure](../../argocd/platform/cert-manager/README.md#alumni-dns-01-through-bindizr).
+[cert-manager procedure](../../argocd/platform/cert-manager/README.md#dns-01-through-bindizr).
 Check listener, route and certificate status after reconciliation:
 
 ```sh

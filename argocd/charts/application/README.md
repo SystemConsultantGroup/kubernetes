@@ -214,10 +214,14 @@ Each domain gets a ListenerSet and HTTPRoute on the public Gateway.
 | String or `external: false` | HTTPS, port 443 | cert-manager Certificate and TLS Secret; ExternalDNS can publish supported zones |
 | `external: true` | HTTP, port 80 | Excluded from ExternalDNS; arrange DNS and TLS termination outside the platform |
 
-`http.certificateIssuer` selects an existing ClusterIssuer for all non-external
-production domains on this workload. The default is `zerossl-cloudflare`. Use
-`zerossl-bindizr` for the Alumni Bindizr zone after the platform team has
-[configured DNS validation](../../platform/cert-manager/README.md#alumni-dns-01-through-bindizr).
+Leave `http.certificateIssuer` unset for automatic selection per hostname,
+even when one workload serves multiple zones. `scg.skku.ac.kr` and its
+subdomains use `zerossl-bindizr`; other names default to `zerossl-cloudflare`.
+A value explicitly set on the workload overrides both defaults for all its
+non-external production domains.
+
+Before merging a new Bindizr hostname, have a platform operator
+[authorize its challenge](../../platform/cert-manager/README.md#authorize-a-hostname).
 Selecting an issuer neither grants DNS access nor creates address records.
 
 ### Testing and preview domains

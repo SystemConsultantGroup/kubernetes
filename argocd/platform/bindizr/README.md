@@ -3,8 +3,8 @@
 Use the [web UI or API](#access) to manage DNS in
 [Bindizr](https://github.com/kweonminsung/bindizr). For public DNS, query the
 BIND 9 secondaries on port 53. Send external updates to the hidden primary on
-port 5300. For alumni DNS-01, use the
-[cert-manager procedure](../cert-manager/README.md#alumni-dns-01-through-bindizr),
+port 5300. For managed DNS-01 challenges, use the
+[cert-manager procedure](../cert-manager/README.md#authorize-a-hostname),
 not the certbot grants below.
 
 ## What runs

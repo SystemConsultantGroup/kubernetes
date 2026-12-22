@@ -98,6 +98,8 @@ spec:
     {{- end }}
   {{- end }}
   {{- if not $external }}
+  {{- $bindizr := or (eq $hostname "scg.skku.ac.kr") (hasSuffix ".scg.skku.ac.kr" $hostname) }}
+  {{- $defaultIssuer := ternary "zerossl-bindizr" "zerossl-cloudflare" $bindizr }}
 ---
 apiVersion: cert-manager.io/v1
 kind: Certificate
@@ -109,7 +111,7 @@ spec:
   secretName: {{ $resourceName }}-tls
   issuerRef:
     kind: ClusterIssuer
-    name: {{ $http.certificateIssuer | default "zerossl-cloudflare" | quote }}
+    name: {{ $http.certificateIssuer | default $defaultIssuer | quote }}
   dnsNames:
     - {{ $hostname | quote }}
   {{- end }}

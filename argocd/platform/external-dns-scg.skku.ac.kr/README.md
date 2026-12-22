@@ -2,7 +2,7 @@
 
 ExternalDNS does not publish `scg.skku.ac.kr` records. Coordinate changes with
 the DNS owner. The Argo CD root excludes the `.example` manifests here;
-[alumni DNS-01](../cert-manager/README.md#alumni-dns-01-through-bindizr) is
+[cert-manager DNS-01](../cert-manager/README.md#dns-01-through-bindizr) is
 separate.
 
 Do not activate the example by renaming files alone. A rollout requires an

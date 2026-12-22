@@ -162,11 +162,11 @@ role or policy. A platform operator must apply reviewed changes through OIDC.
 
 The `cert-manager-dns` Kubernetes-auth role accepts only the
 `cert-manager/cert-manager-dns-vault-auth` ServiceAccount. Its policy reads only
-`kv/data/platform/cert-manager/bindizr`, containing `TSIG_SECRET` for the alumni
-DNS-01 key. It does not reuse the managed-application role or the Bindizr
-database role. The bootstrap script records the policy and role for a fresh
-Vault; the existing cluster requires a platform operator to apply them.
-See the [cert-manager procedure](../cert-manager/README.md#alumni-dns-01-through-bindizr)
+`kv/data/platform/cert-manager/bindizr`. Patch `PLATFORM_TSIG_SECRET` for the
+shared DNS-01 key without replacing `TSIG_SECRET` for Alumni, or vice versa.
+This role is separate from the application and Bindizr database roles.
+Bootstrap configures a fresh Vault; a platform operator must apply changes to
+the existing cluster. See the [cert-manager procedure](../cert-manager/README.md#dns-01-through-bindizr)
 for key creation, Vault setup, and verification.
 
 ## Operations

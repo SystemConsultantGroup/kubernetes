@@ -51,3 +51,26 @@ spec:
       remoteRef:
         key: platform/cert-manager/bindizr
         property: TSIG_SECRET
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: platform-rfc2136
+  namespace: cert-manager
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  refreshPolicy: Periodic
+  refreshInterval: 1m
+  secretStoreRef:
+    kind: SecretStore
+    name: cert-manager-dns
+  target:
+    name: platform-rfc2136
+    creationPolicy: Owner
+    deletionPolicy: Delete
+  data:
+    - secretKey: tsig-secret
+      remoteRef:
+        key: platform/cert-manager/bindizr
+        property: PLATFORM_TSIG_SECRET
