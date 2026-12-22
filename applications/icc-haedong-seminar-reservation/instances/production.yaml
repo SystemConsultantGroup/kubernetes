@@ -1,0 +1,5 @@
+web:
+  source:
+    repository: https://github.com/SystemConsultantGroup/ICC-haedong-seminar-reservation.git
+    revision: "a3533abb3c35c71ac0539283a64bbc3d9ee9d825"
+  image: docker.io/scgskku/icc-haedong-seminar-reservation@sha256:56c17f8c77388232dd342f869c4c532e3f1c7dc91874a73d6a844adeaa674ee8
