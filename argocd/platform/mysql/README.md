@@ -1,7 +1,7 @@
 # MySQL platform
 
-Both Percona XtraDB Clusters (PXC) run in `mysql`. Use the HAProxy Services
-below for client connections. Check [quorum](#topology-and-resources) before
+Connect to Alumni through `alumni-haproxy.mysql:3306`. Central is retired.
+Check [quorum](#topology-and-resources) before
 maintenance and [recovery coverage](#database-and-recovery-settings) before
 relying on backups.
 
@@ -9,11 +9,8 @@ relying on backups.
 
 | Cluster | Purpose | PXC | XtraBackup | Service |
 | --- | --- | --- | --- | --- |
-| [central](manifests/clusters/central.yaml) | Originally provisioned for 신 통합DB | `8.0.45-36.1` | `8.0.35-35.1` | `central-haproxy.mysql` |
 | [alumni](manifests/clusters/alumni.yaml) | Dedicated Alumni database | `8.4.8-8.1` | `8.4.0-5.1` | `alumni-haproxy.mysql` |
-
-Cluster names don't confirm migration status. Verify actual databases and
-clients before any cutover. Do not reuse `central` for the separate 구 통합 DB.
+| [central](manifests/clusters/central.yaml) | [Retired rehearsal](#central-legacy-minio) | `8.0.45-36.1` | `8.0.35-35.1` | No serving endpoints |
 
 To add a cluster, include its manifest in the [Kustomization](manifests/kustomization.yaml).
 Verify storage, credentials, and backup readiness before merging. Images are
@@ -37,15 +34,17 @@ argocd.argoproj.io/sync-options: Prune=false,Delete=false
 ```
 
 Removing a manifest or deleting the Argo CD Application must not automatically
-delete a database cluster. Decommissioning requires a separate reviewed
-procedure that freezes clients, verifies recovery material, removes these
-protections deliberately, and handles retained volumes explicitly.
+delete a database cluster. To retire one, verify its data and clients, stop
+writes, and confirm recovery material for any data that must be preserved.
+Set `spec.pause: true`, remove backup schedules, and disable PITR in Git.
+Keep deletion protections in place. Permanent removal of the cluster or its
+retained volumes requires separate approval.
 
 ## Topology and resources
 
 **Losing either PXC member breaks Galera quorum and makes the cluster
 unavailable.** Do not perform member-failure or unsupervised rollout tests.
-Both clusters run two PXC members and two HAProxy instances. Required hostname
+Alumni runs two PXC members and two HAProxy instances. Required hostname
 anti-affinity places one of each on `k8s` and `e2s`.
 
 The manifests retain CPU and memory requests but intentionally set no resource
@@ -67,14 +66,10 @@ compatibility settings, and the `+09:00` timezone are explicit. DNS hostname
 resolution is disabled to avoid Kubernetes reverse-lookup delays, so grants must
 use `%` or address patterns instead of DNS hostnames.
 
-**Database readiness does not prove recoverability.** Both clusters schedule
-daily full backups in the Operator's timezone and attempt binary log uploads
-every 60 seconds for point-in-time recovery (PITR):
-
-- [Central: legacy MinIO](#central-legacy-minio) at 02:00. MinIO is unavailable;
-  verify the objects before relying on historical backup records.
-- [Alumni: Cloudflare R2](#alumni-cloudflare-r2) at 03:00. Verify the newest
-  successful backup and its PITR window.
+**Database readiness does not prove recoverability.** Alumni schedules a full
+backup to [Cloudflare R2](#alumni-cloudflare-r2) daily at 03:00 in the
+Operator's timezone and attempts binary log uploads every 60 seconds for
+point-in-time recovery (PITR). Verify the newest backup and its PITR window.
 
 New backup Jobs retry up to three times. Finished backup and restore Jobs and
 all their pods expire after 24 hours, including failed attempts. Inspect Job
@@ -126,7 +121,10 @@ to keys the collector needs to overwrite.
 
 ### Central: legacy MinIO
 
-`central` targets `pxc-central` on MinIO using `mysql-backup-s3`.
-Its backups and PITR remain unprotected while MinIO is unavailable. Do not
-redirect it to the Alumni bucket or remove its credentials as part of the
-Alumni migration.
+Central served only a backup rehearsal at retirement. The paused cluster
+retains its claims, system credentials, and backup records without running
+PXC, HAProxy, scheduled backups, or PITR. Do not point applications at it.
+
+Keep the `mysql-backup-s3` credential reference for historical `pxc-central`
+backups. MinIO was unavailable at retirement; records do not prove that
+objects are recoverable. Unpausing alone would not re-enable backups.

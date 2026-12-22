@@ -8,6 +8,7 @@ metadata:
   finalizers:
     - percona.com/delete-pxc-pods-in-order
 spec:
+  pause: true
   crVersion: 1.20.0
   secretsName: central-system-users
   tls:
@@ -92,11 +93,5 @@ spec:
           endpointUrl: https://api.minio.scg.skku.ac.kr
           forcePathStyle: true
           region: us-east-1
-    schedule:
-      - name: daily-full
-        schedule: "0 2 * * *"
-        storageName: minio
     pitr:
-      enabled: true
-      storageName: minio
-      timeBetweenUploads: 60
+      enabled: false
