@@ -1,8 +1,8 @@
 # Operator commands
 
-[`k`](k) is the platform-engineer entrypoint for local cluster operations. It
-is not part of the application-developer workflow. Start in the repository
-development shell:
+[`k`](k) is for platform engineers. Application developers use the
+[application guide](../applications/README.md) and pull requests instead.
+Start at the repository root:
 
 ```bash
 nix develop
@@ -14,7 +14,12 @@ and points `TALOSCONFIG` and `KUBECONFIG` at ignored files in the repository
 root. Help and encrypted-secret management do not load cluster state, so they
 remain available while repairing `state.yaml`.
 
-## Command groups
+Use `--help` to inspect a command **without running it**, for example
+`k install --help` or `k install kubernetes --help`. Without a subcommand,
+`k install` runs the full live bootstrap without prompting, `k ensure` checks
+both credentials, and `k render` writes both the schema and manifests.
+
+## Commands
 
 | Command | Purpose |
 | --- | --- |
@@ -22,18 +27,17 @@ remain available while repairing `state.yaml`.
 | `k ensure` | Validate and repair local Talos and Kubernetes credentials |
 | `k render` | Render state-derived schemas and Kubernetes manifests |
 | `k install` | Bootstrap Kubernetes, Cilium, and the Argo CD GitOps root |
-| `k initialize` | Initialize stateful services that require privileged API calls |
-| `k apply` | Apply Talos patches to every declared node |
+| `k initialize` | Set up Grafana Secrets or initialize Vault |
+| `k apply` | Apply Talos machine configurations to every declared node |
 | `k upgrade` | Upgrade Talos or Kubernetes to the version in `state.yaml` |
 | `k reset` | Wipe and reboot a Talos node |
 | `k wait` | Wait for Talos or Kubernetes health |
 | `k forward` | Forward Argo CD to localhost |
 
-Use `k <command> --help` immediately before an operation; each page describes
-its prerequisites, arguments, side effects, and confirmation behavior. The
-matching documents are in [`k.commands/`](k.commands/README.md).
+## Local checks
 
-Common safe starting points are:
+These commands do not contact the cluster. `k secrets check` requires a
+configured age key. Both render commands download pinned artifacts.
 
 ```bash
 k secrets check
@@ -42,18 +46,21 @@ k render manifests
 nix flake check
 ```
 
-The repository checks live under [`checks/`](checks/README.md). They do not access the
-cluster and are not operator commands.
+See [repository checks](checks/README.md) for what `nix flake check` covers.
 
 ## Local artifacts
 
 `k ensure talosconfig` and `k ensure kubeconfig` write local credentials at the
-repository root. `k render manifests` writes inspectable, non-secret output to
-`.rendered/`. These paths use local state, are ignored by Git, and must not be
-copied into issues or pull requests when they contain environment details.
+repository root. Never share or commit these files. `k render manifests`
+replaces `.rendered/` with local output. Review it for environment details
+before sharing. Git ignores all three paths.
 
 ## Safety
 
-`k install`, `k initialize`, `k apply`, `k upgrade`, and `k reset` can change a
-live cluster. Review [`../state.yaml`](../state.yaml), node patches, and the
-relevant command help first. `k reset` wipes Talos `STATE` and `EPHEMERAL` data.
+Review [`state.yaml`](../state.yaml), node patches, and `k <command> --help`
+before changing the cluster. The help pages live in [`k.commands/`](k.commands/).
+
+- `k install`, `k initialize <command>`, and `k apply` make live changes
+  without confirmation. `k apply` targets **every declared node**.
+- `k upgrade <command>` and `k reset` prompt unless given `--yes`. `k reset`
+  wipes `STATE` and `EPHEMERAL` on the selected node (the main node by default).

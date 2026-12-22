@@ -1,11 +1,11 @@
 # Bindizr
 
-This Argo CD Application deploys [Bindizr](https://github.com/kweonminsung/bindizr),
-a database-backed DNS control plane, with two BIND 9 secondaries and the
-Bindizr web UI in the `bindizr` namespace. The chart is the published OCI
-release `docker.io/kweonminsung/bindizr-chart`; `values.yaml` holds only the
-cluster-specific overrides and `manifests/` the namespace, Vault integration,
-load balancer address, and public route.
+Use the [web UI or API](#access) to manage DNS in
+[Bindizr](https://github.com/kweonminsung/bindizr). For public DNS, query the
+BIND 9 secondaries on port 53. Send external updates to the hidden primary on
+port 5300. For alumni DNS-01, use the
+[cert-manager procedure](../cert-manager/README.md#alumni-dns-01-through-bindizr),
+not the certbot grants below.
 
 ## What runs
 
@@ -23,36 +23,37 @@ for about a minute until bindizr re-resolves its address.
 
 ## DNS entry point
 
-`bindizr-bind9` is a `LoadBalancer` Service. The cluster provisions no load
-balancer addresses, so `manifests/lb-ip-pool.yaml` lets Cilium LB IPAM assign
-it a node address (`115.145.172.17`). The node already owns the address, so no
-L2 or BGP announcement is involved: Cilium matches `<address>:53` as a service
-frontend and spreads queries over both BIND pods. Point the parent zone's NS
-glue at the Service's `EXTERNAL-IP`. When a node address changes, update the
-pool block here and the glue record together.
+Verify that E2S owns the [fixed secondary address](../../../patches/README.md#dns-server-address-on-e2s)
+`115.145.172.17` and accepts TCP and UDP on port 53 before pointing the parent
+zone's NS glue at the `bindizr-bind9` Service's `EXTERNAL-IP`. Cilium LB IPAM
+assigns the same address to both DNS Services. Cilium distributes queries
+across the BIND pods without L2 or BGP announcements. This is not a failover
+address.
+
+If the address changes, coordinate updates to the E2S patch, the
+[IP pool](manifests/lb-ip-pool.yaml), the [BIND](values.yaml) and
+[primary](manifests/bindizr-service.yaml) Service annotations, NS glue, and
+external update and transfer clients.
 
 ## The primary's listener: dynamic updates and outside secondaries
 
-`manifests/bindizr-service.yaml` exposes the bindizr primary's own DNS
-listener on the same address as BIND, port 5300 (TCP and UDP), through Cilium
-LB IPAM address sharing. RFC 2136 dynamic updates and TSIG-signed AXFR/IXFR
-from secondaries outside the cluster (`bindizr.dns.extraSecondaries`) go
-there; BIND on port 53 is a secondary and refuses both. Inside the cluster the
-listener is `bindizr-dns.bindizr.svc.cluster.local:53` (ClusterIP
-`10.106.52.252`).
+Use `115.145.172.17:5300` (TCP or UDP) for RFC 2136 updates and TSIG-signed
+AXFR/IXFR requests from external secondaries (`bindizr.dns.extraSecondaries`).
+BIND on public port 53 refuses both. Inside the cluster, use
+`bindizr-dns.bindizr.svc.cluster.local:53` for the primary.
 
-bindizr is a hidden primary: it answers SOA queries only from registered
-secondaries or from a TSIG-signed query whose key's role holds `zone:transfer`
-for the zone. certbot's `dns-rfc2136` plugin finds the zone with SOA queries
-against the update server, so its key needs that grant and the queries must be
-signed (`dns_rfc2136_sign_query`, certbot 2.6.0 or later):
+Bindizr answers SOA queries only from registered secondaries or clients signing
+with a TSIG key whose role has `zone:transfer` for the zone. Certbot's
+`dns-rfc2136` plugin queries the update server for SOA, so it needs that grant
+and signed queries (`dns_rfc2136_sign_query`, Certbot 2.6.0 or later). Protect
+the secret shown by both `tsig-key create` and `tsig-key get`:
 
 ```bash
 bindizr role create acme --description "certbot DNS-01"
 bindizr role grant acme --zone scg.skku.ac.kr --actions zone:transfer
 bindizr role grant acme --zone scg.skku.ac.kr \
     --actions record:read,record:create,record:delete --pattern "_acme-challenge" --types TXT
-bindizr tsig-key create acme-key --role acme     # the secret is shown here; tsig-key get shows it again
+bindizr tsig-key create acme-key --role acme
 ```
 
 ```ini
@@ -64,43 +65,35 @@ dns_rfc2136_algorithm = HMAC-SHA256
 dns_rfc2136_sign_query = true
 ```
 
-certbot accepts only an IP address as the server. One `_acme-challenge.<name>`
+Certbot accepts only an IP address as the server. One `_acme-challenge.<name>`
 grant is needed per certificate name.
 
 ## Database
 
-Bindizr uses the external MySQL server `mysql-scg.scg.skku.ac.kr:3306`,
-database `dns_prod`. The connection URL is the only secret:
+Set `DB_URL` at `kv/platform/bindizr` in Vault to
+`mysql://<user>:<password>@mysql-scg.scg.skku.ac.kr:3306/dns_prod` with a
+percent-encoded password. Never commit or print it. External Secrets syncs the
+value to `bindizr/bindizr-db` for the Deployment's `BINDIZR_DATABASE_URL`.
 
-| Vault path | Key | Kubernetes Secret | Read by |
-| --- | --- | --- | --- |
-| `kv/platform/bindizr` | `DB_URL` | `bindizr/bindizr-db` | Deployment env `BINDIZR_DATABASE_URL` |
-
-`DB_URL` is `mysql://<user>:<password>@mysql-scg.scg.skku.ac.kr:3306/dns_prod`
-with the password percent-encoded. The namespaced `bindizr` SecretStore
-authenticates as the `bindizr-vault-auth` ServiceAccount through the Vault
-Kubernetes auth role `bindizr`, whose policy
-([`../vault/policies/bindizr.hcl`](../vault/policies/bindizr.hcl)) reads only
-that path. The role exists; `k initialize vault` recreates it on a fresh Vault.
-Never commit or print the secret value.
+The `bindizr` SecretStore uses ServiceAccount `bindizr-vault-auth` and Vault
+role `bindizr`. Its [policy](../vault/policies/bindizr.hcl) limits KV reads
+to that path. `k initialize vault` configures the role on a fresh Vault.
 
 ## Access
 
-The web UI is routed at `https://dns.platform.scg.sh` through the public
-Gateway's `platform-https` listener (wildcard certificate and DNS record). The
-HTTP API is not routed externally; the UI relays to `http://bindizr-api:8000`,
-and operators reach the API with `kubectl -n bindizr port-forward svc/bindizr-api 8000`
-or the `bindizr` CLI inside a bindizr pod. Every API endpoint except `/health`
-and `/metrics` requires a bearer token:
+Create the admin account during setup at `https://dns.platform.scg.sh`.
+The UI is public through `platform-https` and holds an API token. Its SQLite
+file has no volume: a restart loses the account, token, and Bindizr URL and
+returns the UI to setup.
+
+The UI relays to `http://bindizr-api:8000`; the API has no public route.
+Operators can use `kubectl -n bindizr port-forward svc/bindizr-api 8000` or
+the CLI inside a Bindizr pod. All endpoints except `/health` and `/metrics`
+require a bearer token. Protect the output when creating an admin token:
 
 ```bash
 kubectl exec -n bindizr deploy/bindizr -- bindizr token create admin --role admin
 ```
-
-The UI stores its Bindizr URL, token, and admin account in the pod's own
-SQLite file without a volume, so a restarted UI pod returns to its setup
-screen. Because the UI holds an API token and is public, create its admin
-account during setup.
 
 ## Pod security
 

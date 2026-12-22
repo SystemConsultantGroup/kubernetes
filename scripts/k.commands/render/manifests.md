@@ -4,7 +4,9 @@ Renders state-derived Kubernetes manifests without applying them.
 
 ## Output
 
-The command atomically recreates the ignored `.rendered/` directory:
+The command renders into a temporary directory, then deletes the old
+`.rendered/` tree and moves the new one into place. Do not keep local edits
+there. Paths below are relative to `.rendered/`:
 
 | Path | Contents |
 | --- | --- |
@@ -39,5 +41,5 @@ k render manifests
   available.
 - Application and platform source files are locally renderable.
 
-The command accepts no arguments. It may replace `.rendered/`, which is local,
-ignored output. It does not use cluster credentials or change the cluster.
+The command accepts no arguments and does not need cluster credentials or
+change the cluster. Git ignores `.rendered/`.

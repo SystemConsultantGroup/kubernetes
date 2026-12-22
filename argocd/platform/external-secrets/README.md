@@ -1,26 +1,26 @@
 # External Secrets Operator
 
-This component installs External Secrets Operator for managed application
-secrets. The chart version is pinned in
-[`../../../state.yaml`](../../../state.yaml), and its CRDs are installed by the
-Helm release.
+To change a managed workload's environment, edit its
+[Vault values](../vault/README.md#managing-application-values), not the generated
+Kubernetes Secret. Application metadata does not configure Vault servers,
+roles, or paths.
 
 ## Supported scope
 
-The deployment processes namespaced `SecretStore` and `ExternalSecret`
-resources. Cluster-wide stores, generators, push secrets, and
-ClusterExternalSecrets are disabled. This keeps the application integration
-namespaced and avoids exposing a cluster-scoped secret interface.
+The operator processes namespaced `SecretStore` and `ExternalSecret` resources.
+Cluster stores, cluster generators, ClusterExternalSecrets, and both namespaced
+and cluster push secrets are disabled.
 
-The managed application chart creates a namespaced Vault SecretStore and one
-ExternalSecret per workload when the platform-owned integration gate is enabled.
-Application metadata does not configure Vault servers, roles, or paths. See the
-[Vault contract](../vault/README.md) and [application chart
-documentation](../../charts/application/README.md).
+The [application chart](../../charts/application/README.md#managed-vault-environment)
+creates one `vault` SecretStore per instance and one ExternalSecret per workload
+when Vault integration is enabled. If a change does not reach a Deployment,
+check the Vault path, then the store and ExternalSecret status before checking
+[Reloader](../reloader/README.md). Do not print Secret contents.
 
 ## Changes
 
-Keep the chart pin synchronized with `external-secrets.version` in `state.yaml`.
+Helm installs the CRDs. Keep the chart pin synchronized with
+`external-secrets.version` in [state.yaml](../../../state.yaml).
 Treat enabling another controller or cluster-scoped CRD as an authorization
 change. Validate CRD upgrades and conversion compatibility before changing the
 major chart version; deleting an ExternalSecret can also remove the Kubernetes

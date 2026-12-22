@@ -1,12 +1,35 @@
 # Application delivery workflows
 
-Application repositories use the reusable [`build-image.yaml`](build-image.yaml) workflow. It builds the root `Dockerfile` with the repository root as its context, publishes an immutable image, records build provenance, and dispatches [`apply.yaml`](apply.yaml) in this repository.
+Call [`build-image.yaml`](build-image.yaml) from the **application repository**
+to publish an image and update its lock here. Argo CD deploys changes committed
+to this repository's `main`. Neither workflow needs cluster credentials.
 
-`apply.yaml` serializes instance changes through the `instance-updates` queue. It sets production or testing workload locks, creates and updates preview locks, and removes preview locks when pull requests close. It never accesses the cluster; Argo CD observes the resulting commit to `main`.
+## Branch and instance mapping
+
+| Application repository event | Lock change |
+| --- | --- |
+| Push to `main` | Update production |
+| Push to `testing` | Update testing |
+| Open, reopen or synchronize a same-repository PR | Create or update a preview of GitHub's proposed merge commit |
+| Close that PR | Remove the preview without building an image |
+
+Other push branches, fork PRs and `pull_request_target` are unsupported.
+If you run tests first, make sure PR closure still calls the workflow for cleanup.
+[Preview code inherits testing values](../../applications/README.md#managed-secret-values);
+use sandbox credentials.
 
 ## Application workflow
 
-Add a small workflow to the application repository and pin the reusable workflow to a full Kubernetes commit:
+1. Merge the [managed application](../../applications/README.md#managed-application)
+   first. The workload must already exist in `meta.yaml` and the production
+   lock. Add a complete testing lock before enabling pushes to `testing`.
+1. Provide a root `Dockerfile` that builds for `linux/amd64` with the repository
+   root as context. Arrange [registry access](#registry-configuration) and the
+   two [GitHub App secrets](#dispatch-authorization).
+1. Add the workflow below under `.github/workflows/` in the application repo.
+   Replace the example `@` pin with a full commit SHA from this repository.
+   Set `application` to the directory name. Use the workload key and untagged
+   image repository from its production lock. Remove `build_args` if unused.
 
 ```yaml
 name: Container
@@ -43,48 +66,40 @@ jobs:
       KUBERNETES_APP_PRIVATE_KEY: ${{ secrets.KUBERNETES_APP_PRIVATE_KEY }}
 ```
 
-## Branch and instance mapping
-
-The mapping uses exact branch names. It is not based on the order of the branches in the workflow:
-
-| Application event | Instance change |
-| --- | --- |
-| Push to `main` | Update production |
-| Push to `testing` | Update testing |
-| Open or update a same-repository pull request | Create or update that pull request's preview |
-| Close a same-repository pull request | Remove that pull request's preview |
-
-A push from any branch other than `main` or `testing` is rejected. Pull requests build GitHub's proposed merge commit so previews exercise the code that would result from merging. Fork pull requests are rejected and `pull_request_target` is not supported.
-
-Application tests can run in a separate job before `build-image`. A pull-request closure must still call the reusable workflow so it can remove the preview lock.
+Follow **Apply run** in the job summary. The caller waits for the Git update,
+not deployment health. A successful run can also mean a newer commit or PR
+state made the request stale, or that the lock already matched.
 
 ## Registry configuration
 
-The `image` input selects authentication from its fully qualified repository:
+- `ghcr.io`: use the caller's `GITHUB_TOKEN` with `packages: write` as above.
+- `docker.io`: also forward `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` explicitly
+  under `secrets`.
 
-- `ghcr.io` uses the caller's `GITHUB_TOKEN` and needs `packages: write`;
-- `docker.io` needs explicitly forwarded `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` secrets.
-
-Images are deployed only by digest. Human-readable commit tags are published for inspection but are never written to instance locks.
+The workflow publishes a `sha-<commit>` tag for inspection. The lock references
+the image by digest, never by tag.
 
 ## Build-time configuration
 
-`build_args` optionally passes newline-separated non-secret `KEY=VALUE` Docker
-build arguments from the application repository to its root `Dockerfile`.
-Store reusable public values as GitHub Actions Variables in that application
-repository and pass only the values that its Dockerfile needs. For example, a
-Next.js OAuth client ID belongs in `NEXT_PUBLIC_OAUTH_CLIENT_ID`; declare the
-same name with `ARG` in the Dockerfile stage that runs `next build`.
+Pass public GitHub Actions variables in `build_args`, one `KEY=VALUE` per line.
+For the example, declare `ARG NEXT_PUBLIC_OAUTH_CLIENT_ID` in the Dockerfile
+stage running `next build`. Next.js compiles `NEXT_PUBLIC_*` values into the
+browser bundle; changing them requires a rebuild.
 
-`NEXT_PUBLIC_*` values are compiled into the browser bundle by Next.js. They
-are public values, not secrets, and must be correct at build time. Do not put
-client secrets, tokens, credentials, or other sensitive values in `build_args`:
-they can be retained in build metadata or image history. Configure runtime
-environment variables and sensitive values through the application's
-Kubernetes configuration and managed Secrets instead.
+**Never pass secrets in `build_args`**: image history or build metadata can
+retain them. Use `meta.yaml` for non-sensitive runtime settings and
+[Vault](../../applications/README.md#managed-secret-values) for runtime secrets.
 
 ## Dispatch authorization
 
-Application repositories need `KUBERNETES_APP_ID` and `KUBERNETES_APP_PRIVATE_KEY`. The corresponding GitHub App must be installed only on this repository and needs `Actions: write`. Its token can dispatch `apply.yaml` but cannot modify repository contents.
+**Platform owners:** install the GitHub App only on this Kubernetes repository.
+Grant `Actions: write`, not contents write. Make `KUBERNETES_APP_ID` and
+`KUBERNETES_APP_PRIVATE_KEY` available as Actions secrets to authorized callers.
+The App token dispatches [`apply.yaml`](apply.yaml) and reads run status.
 
-The apply workflow treats every dispatch as untrusted. It limits changes to the application and workload already associated with the source and image repositories in the production lock. Its own `GITHUB_TOKEN` performs the resulting commit.
+`apply.yaml` serializes requests in `instance-updates`. Its
+[validation script](../scripts/apply.sh) checks the source repository against
+the production lock and verifies current branch or PR state. For updates it
+also checks the image repository and verifies build provenance against the
+source commit and reusable workflow revision. Only the requested lock may
+change. The apply workflow commits with its own `GITHUB_TOKEN`.

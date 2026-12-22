@@ -4,10 +4,14 @@ Ensures usable local Kubernetes credentials.
 
 ## Behavior
 
-When the existing `kubeconfig` can authenticate and check namespace access
-within five seconds, the command retains it and enforces mode `600`. Otherwise it asks
-the main Talos node for a replacement, verifies the replacement against the
-Kubernetes API, and installs it atomically without merging another kubeconfig.
+The command keeps the repository-root `kubeconfig` if
+`kubectl auth can-i get namespaces` succeeds with a five-second request
+timeout. This tests permission, not whether the file targets the cluster in
+`state.yaml`.
+
+Otherwise it asks the main Talos node for a replacement and repeats the check
+with a ten-second request timeout. It replaces the file only if the check
+passes, without merging contexts. The resulting file has mode `600`.
 
 ## Usage
 
@@ -17,8 +21,8 @@ k ensure kubeconfig
 
 ## Prerequisites
 
-- `talosconfig` exists and contains valid credentials; use
-  `k ensure talosconfig` first.
-- The main Talos node and Kubernetes API are reachable.
+- The Kubernetes API is reachable.
+- For replacement, the main Talos node is reachable and `talosconfig` is
+  valid. Use `k ensure talosconfig` to prepare it.
 
 The command accepts no arguments and does not change cluster resources.

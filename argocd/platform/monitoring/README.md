@@ -1,31 +1,38 @@
 # Monitoring
 
-This component deploys `kube-prometheus-stack` for cluster and node metrics and
-provides the Grafana UI for metrics and application logs. Grafana is available
-to application developers and platform engineers at
-<https://grafana.platform.scg.sh>; Prometheus and Alertmanager have no public
-route and remain ClusterIP-only.
+Sign in to [Grafana](https://grafana.platform.scg.sh) with GitHub via Dex.
+Use **Node Overview** (home) for node health and capacity, or
+**[Application Logs](#application-logs)** for workload stdout and stderr.
+[GitHub team membership](#authentication) determines access. Prometheus and
+Alertmanager are ClusterIP-only, with no public route.
 
 ## Metrics and capacity
 
-Prometheus scrapes every 60 seconds and evaluates rules every 60 seconds. The
-chart's kubelet/cAdvisor integration, kube-state-metrics, and node exporter
-collect CPU, memory, network, and filesystem metrics from both Talos nodes.
-Default node dashboards, recording rules, and alerts are enabled. A
-Git-managed `Node Overview` dashboard is also provisioned and configured as
-Grafana's home dashboard. It shows readiness plus CPU, memory, network, and
-`/var/mnt/data` filesystem metrics for every node in one view. Usage ratios use
-Grafana's zero-to-one percent unit with fixed 0–100% display bounds. Network
-counters are converted from bytes to bits and displayed with decimal bit/s
-prefixes, matching the bundled node-exporter dashboards. Additional rules
-warn on sustained CPU or memory use above 85%, `eno1` receive or transmit use
-above 70%, and `/var/mnt/data` use above 75%.
+Node Overview shows readiness and resource use for both Talos nodes. Edit the
+[dashboard JSON](manifests/node-overview.json) in Git, not Grafana. Usage ratios
+range from 0 to 1 and display as 0–100%. Network rates convert bytes to bits
+and use decimal bit/s prefixes, matching the node-exporter dashboards.
+
+`kube-prometheus-stack` keeps the default node dashboards, recording rules, and
+alerts. Prometheus scrapes and evaluates rules every 60 seconds. These
+[additional warnings](values.yaml) require sustained usage:
+
+| Resource | Threshold | Duration |
+| --- | --- | --- |
+| CPU or memory | Above 85% | 15 minutes |
+| `eno1` receive or transmit | Above 70% | 10 minutes |
+| `/var/mnt/data` | Above 75% | 15 minutes |
+
+Check alerts in Prometheus or Grafana. No external receiver is configured;
+adding one requires a separate destination and Secret review.
 
 Talos does not expose etcd, controller-manager, or scheduler metrics through the
 endpoints assumed by this chart, and this cluster has no kube-proxy. Those four
 scrape integrations and their unmatched alert rules are disabled rather than
-left permanently unhealthy. Kubernetes API, kubelet, CoreDNS, node exporter,
-and kube-state-metrics monitoring remain enabled.
+left permanently unhealthy. Kubernetes API, kubelet/cAdvisor, CoreDNS, node
+exporter, and kube-state-metrics monitoring remain enabled.
+
+### Platform constraints
 
 The `monitoring` Namespace explicitly permits privileged Pod Security because
 node exporter requires host networking, the host PID namespace, and a read-only
@@ -47,7 +54,7 @@ Prometheus runs as one replica with these storage bounds:
 | Time retention | `7d` |
 | Size retention | `30GB` |
 
-The PVC is node-local, unreplicated, and retained after claim deletion. A
+The volume is node-local, unreplicated, and retained after claim deletion. A
 Prometheus Pod cannot attach that volume from the other node, so node loss can
 cause monitoring downtime or data loss. The PVC request is scheduling capacity,
 not a filesystem quota; Prometheus size retention provides the practical bound,
@@ -70,40 +77,41 @@ deny-by-default:
 - `SystemConsultantGroup:active` receives `Viewer`; and
 - users in neither group are denied.
 
-The platform rule is evaluated first because platform members can also belong
-to `active`. Anonymous access, the login form, and HTTP basic authentication
-are disabled. The provisioned Node Overview dashboard is read-only in Grafana;
-changes must be made to its JSON source in Git. The dedicated Grafana Dex client
-secret and stable chart administrator password are read from encrypted
-`secrets/bootstrap.yaml` during a fresh
-`k install argocd`, or by `k initialize monitoring` on an existing cluster. The
-command copies them through standard input to `argocd/argocd-grafana-oidc`,
-`monitoring/grafana-oidc`, and `monitoring/grafana-admin`; they are never stored
-in chart values. The stable administrator Secret prevents Helm's generated
-password from changing on every GitOps render. The login form and basic
-authentication remain disabled, so routine access still requires GitHub.
+The platform rule takes precedence for members of both teams. Anonymous access,
+the login form, and HTTP basic authentication are disabled. The stable chart
+administrator Secret prevents Helm from generating a new password on every
+render; it does not replace GitHub login.
 
-Before bootstrapping or rotating these values, set distinct random
-`GRAFANA_OIDC_CLIENT_SECRET` and `GRAFANA_ADMIN_PASSWORD` values with
-`k secrets edit bootstrap`, commit only the SOPS-encrypted file, and run the
-explicitly authorized initialization operation before Argo CD reconciles the
-Dex and Grafana resources. Changing encrypted values alone does not update
-existing Kubernetes Secrets.
+### Bootstrap or rotate Grafana credentials
+
+These are live platform operations. Changing encrypted values in Git alone
+does not update Kubernetes Secrets.
+
+1. With explicit approval, use `k secrets edit bootstrap` to set distinct random
+   `GRAFANA_OIDC_CLIENT_SECRET` and `GRAFANA_ADMIN_PASSWORD` values. Commit only
+   the SOPS-encrypted `secrets/bootstrap.yaml`, never plaintext or chart values.
+1. Before Argo CD reconciles Dex and Grafana, use the authorized installation
+   or initialization workflow. A fresh `k install argocd` creates the Secrets.
+   On an existing cluster,
+   [`k initialize monitoring`](../../../scripts/k.commands/initialize/monitoring.md)
+   updates them **without a confirmation prompt**. Both pass the client secret
+   through standard input to `argocd/argocd-grafana-oidc` and
+   `monitoring/grafana-oidc`, and the password to `monitoring/grafana-admin`.
+1. For rotation, obtain separate authorization to restart the Argo CD Dex and
+   Grafana Deployments. Initialization does not restart them.
 
 ## Application logs
 
-Grafana provisions the internal Loki service as a read-only datasource and the
-Git-managed `Application Logs` dashboard. Loki and Alloy remain separate
-platform Applications so a logging failure or upgrade does not own the
-Prometheus and Grafana lifecycle.
+Grafana provisions the read-only Loki datasource and the Git-managed
+[Application Logs dashboard](manifests/application-logs.json). Loki and Alloy
+are separate Applications, upgraded independently of Prometheus and Grafana.
 
-Alloy collects only labeled application Pod stdout and stderr. Platform and
-system logs are excluded. The application-facing label contract, retention, and
-sensitive-data boundary are documented in the
-[application guide](../../../applications/README.md#application-logs); backend
-and collector operations are documented in the [Loki](../loki/README.md) and
-[Alloy](../alloy/README.md) guides. Loki has no public route, and browser clients
-query it only through Grafana's server-side datasource proxy.
+[Alloy](../alloy/README.md) collects stdout and stderr from every Pod in labeled
+application namespaces, not from platform or system namespaces. No Pod label is
+required. Logs are shared across Grafana users; follow the
+[application logging rules](../../../applications/README.md#application-logs).
+[Loki](../loki/README.md) has no public route. Browser queries go through
+Grafana's server-side datasource proxy.
 
 ## Validation and operations
 
@@ -114,11 +122,9 @@ provisioned Node Overview and Application Logs dashboards, application-only
 Alloy discovery, custom capacity alerts, and the expected node scrape
 integrations. They do not contact or mutate the live cluster.
 
-Alerts are initially visible in Prometheus and Grafana only. Delivering them to
-email, Slack, or another external receiver requires a separate destination and
-Secret review.
+After a separately authorized rollout, verify:
 
-After a separately authorized rollout, operators must verify Bandwidth Manager
-on both nodes, healthy Prometheus targets, the `k8s` and `e2s` node metric series,
-PVC binding, all three Grafana authorization outcomes, and the absence of public
-Prometheus or Alertmanager routes.
+- Bandwidth Manager on both nodes, healthy Prometheus targets, metric series
+  for `k8s` and `e2s`, and PVC binding;
+- all three [Grafana authorization outcomes](#authentication); and
+- no public Prometheus, Alertmanager, or Loki routes.

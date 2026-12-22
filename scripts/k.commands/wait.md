@@ -4,18 +4,20 @@ Waits for Talos or Kubernetes health checks to succeed.
 
 ## Subcommands
 
-- `kubernetes` accepts succeeded pods and waits for every active pod in every
-  namespace to become Ready.
-- `talos` runs a Talos health check for every declared node.
+- `kubernetes` waits up to 10 minutes for active pods in every namespace to
+  become Ready. It skips succeeded pods and stops on any failed pod.
+- `talos` checks direct API access to each declared node, then runs one
+  cluster health check with the full control-plane node list.
 
 ## Usage
 
 ```text
-k wait <command> [args...]
+k wait kubernetes [component]
+k wait talos
 ```
 
-Running `k wait` lists subcommands.
-Use `k wait --help` for this page.
+Running `k wait` lists subcommands. The optional `component` changes progress
+messages only; it does not filter pods.
 
 ## Prerequisites
 

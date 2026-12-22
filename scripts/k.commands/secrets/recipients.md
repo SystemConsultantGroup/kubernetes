@@ -21,9 +21,9 @@ The `add` and `remove` commands update `secrets/state.yaml`, regenerate
 encrypted YAML file.
 
 > [!CAUTION]
-> Adding grants access to all encrypted secrets.
-> Removing revokes access only after rekeying succeeds.
-> Review the recipient and alias before either change.
+> Adding grants access to all encrypted secrets. Removing a recipient does
+> not rotate data keys or credentials or revoke access to Git history. Plan
+> any required rotation separately. Neither command prompts for confirmation.
 
 ## Prerequisites
 

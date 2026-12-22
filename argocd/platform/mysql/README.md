@@ -1,24 +1,25 @@
 # MySQL platform
 
-This Argo CD Application owns the PXC database clusters in the `mysql`
-namespace separately from the namespaced Percona operator. The operator watches
-only this namespace. Add each cluster as a named manifest under
-`manifests/clusters/` and include it from `manifests/kustomization.yaml`.
+Both Percona XtraDB Clusters (PXC) run in `mysql`. Use the HAProxy Services
+below for client connections. Check [quorum](#topology-and-resources) before
+maintenance and [recovery coverage](#database-and-recovery-settings) before
+relying on backups.
 
 ## Clusters
 
 | Cluster | Purpose | PXC | XtraBackup | Service |
 | --- | --- | --- | --- | --- |
-| `central` | Migration target for the database historically called 신 통합DB | `8.0.45-36.1` | `8.0.35-35.1` | `central-haproxy.mysql` |
-| `alumni` | New database for the alumni project | `8.4.8-8.1` | `8.4.0-5.1` | `alumni-haproxy.mysql` |
+| [central](manifests/clusters/central.yaml) | Originally provisioned for 신 통합DB | `8.0.45-36.1` | `8.0.35-35.1` | `central-haproxy.mysql` |
+| [alumni](manifests/clusters/alumni.yaml) | Dedicated Alumni database | `8.4.8-8.1` | `8.4.0-5.1` | `alumni-haproxy.mysql` |
 
-`central` is the target for the source historically called 신 통합DB. Whether
-the separate 구 통합 DB will also be migrated remains undecided; if it is, give
-that migration its own reviewed identity rather than overloading `central`.
+Cluster names don't confirm migration status. Verify actual databases and
+clients before any cutover. Do not reuse `central` for the separate 구 통합 DB.
 
-The image versions and digests are pinned. Alumni uses the PXC 8.4 and
-XtraBackup versions certified with Percona Operator 1.20.0. Automatic version
-application is disabled so upgrades remain separate reviewed GitOps changes.
+To add a cluster, include its manifest in the [Kustomization](manifests/kustomization.yaml).
+Verify storage, credentials, and backup readiness before merging. Images are
+digest-pinned and automatic upgrades are disabled. Verify PXC and XtraBackup
+compatibility with the [pinned operator](../percona-operator/README.md) before
+upgrading.
 
 ## Credentials and lifecycle safety
 
@@ -42,12 +43,10 @@ protections deliberately, and handles retained volumes explicitly.
 
 ## Topology and resources
 
-Both clusters currently run two PXC members and two HAProxy instances, with
-required hostname anti-affinity placing one of each on `k8s` and `e2s`. Both
-size-related unsafe flags remain required. This is a transitional topology, not
-high availability: both PXC members are required for Galera quorum, so losing
-either member makes that cluster unavailable. Do not perform member-failure or
-unsupervised rollout tests.
+**Losing either PXC member breaks Galera quorum and makes the cluster
+unavailable.** Do not perform member-failure or unsupervised rollout tests.
+Both clusters run two PXC members and two HAProxy instances. Required hostname
+anti-affinity places one of each on `k8s` and `e2s`.
 
 The manifests retain CPU and memory requests but intentionally set no resource
 limits for now. Add reviewed limits after measuring the real workloads. Each PXC
@@ -56,10 +55,10 @@ a 12 GiB InnoDB buffer pool. The hostPath provisioner does not enforce the PVC
 request as a filesystem quota, so monitor each data volume's actual use and
 headroom.
 
-`RollingUpdate` remains configured for this supervised two-member stage. After
-three physical nodes and their storage are proven, scale each cluster to three,
-restore `SmartUpdate`, and remove the unsafe flags only after strict placement,
-SST, quorum, and readiness checks pass.
+Keep `RollingUpdate` and both size-related unsafe flags for this supervised
+two-member topology. Restoring `SmartUpdate` and removing those flags requires
+three members on proven independent nodes and storage, with strict placement,
+state snapshot transfer (SST), quorum, and readiness checks passing.
 
 ## Database and recovery settings
 
@@ -68,10 +67,14 @@ compatibility settings, and the `+09:00` timezone are explicit. DNS hostname
 resolution is disabled to avoid Kubernetes reverse-lookup delays, so grants must
 use `%` or address patterns instead of DNS hostnames.
 
-Both clusters schedule daily full backups in the Operator's configured timezone
-and collect binary logs every 60 seconds for point-in-time recovery (PITR).
-A ready database does not imply working backups. MinIO is unavailable; do not
-count historical backup records as recoverable without checking the objects.
+**Database readiness does not prove recoverability.** Both clusters schedule
+daily full backups in the Operator's timezone and attempt binary log uploads
+every 60 seconds for point-in-time recovery (PITR):
+
+- [Central: legacy MinIO](#central-legacy-minio) at 02:00. MinIO is unavailable;
+  verify the objects before relying on historical backup records.
+- [Alumni: Cloudflare R2](#alumni-cloudflare-r2) at 03:00. Verify the newest
+  successful backup and its PITR window.
 
 New backup Jobs retry up to three times. Finished backup and restore Jobs and
 all their pods expire after 24 hours, including failed attempts. Inspect Job
@@ -80,8 +83,7 @@ and does not apply retroactively to existing Jobs.
 
 ### Alumni: Cloudflare R2
 
-Prepare the bucket and credentials before deploying `alumni`. Argo CD
-reconciles `main` automatically.
+Prepare the bucket and credentials before deploying `alumni`:
 
 1. Use the private `pxc-alumni` bucket in the Cloudflare account from
    [`state.yaml`](../../../state.yaml). Reserve it for this cluster. The S3
@@ -94,9 +96,10 @@ reconciles `main` automatically.
    properties. External Secrets maps only the R2 pair into `mysql-alumni-r2`
    in the `mysql` namespace.
 
-After a storage change, check that `mysql-alumni-r2` is Ready, request a fresh
-full backup on `r2`, and verify it and the next scheduled backup reach
-`Succeeded`. The new recovery window cannot bridge gaps in MinIO history.
+After a storage change, check that the `mysql-alumni-r2` ExternalSecret is
+Ready. Request a fresh full backup on `r2` and verify that both it and the next
+scheduled backup reach `Succeeded`. The new recovery window cannot bridge gaps
+in MinIO history.
 
 **Check PITR on the newest successful R2 backup**, not a historical record.
 The Operator resets the collector timeline after a full backup. Until it uploads
@@ -123,7 +126,7 @@ to keys the collector needs to overwrite.
 
 ### Central: legacy MinIO
 
-`central` still targets `pxc-central` on MinIO at 02:00 using `mysql-backup-s3`.
+`central` targets `pxc-central` on MinIO using `mysql-backup-s3`.
 Its backups and PITR remain unprotected while MinIO is unavailable. Do not
 redirect it to the Alumni bucket or remove its credentials as part of the
 Alumni migration.

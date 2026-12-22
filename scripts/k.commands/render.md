@@ -4,13 +4,13 @@ Renders state-derived schemas and Kubernetes manifests.
 
 ## Usage
 
-```bash
-k render
-k render <command>
+```text
+k render [command]
 ```
 
-Running `k render` with no subcommand updates the committed application schema
-and then recreates the ignored `.rendered/` manifest tree.
+With no subcommand, `k render` updates the tracked application schema and
+then replaces the ignored `.rendered/` manifest tree. To check the schema
+without changing either output, use `k render application-schemas --check`.
 
 ## Subcommands
 

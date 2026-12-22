@@ -1,18 +1,19 @@
-# example
+# Example HTTP service
 
-This managed application deploys the minimal Node.js service from
-[`SystemConsultantGroup/kubernetes-example`](https://github.com/SystemConsultantGroup/kubernetes-example).
-It exposes `example.scg.sh` and runs its `/readyz` probe on port 8080.
+Use this [Node.js service](https://github.com/SystemConsultantGroup/kubernetes-example)
+as a [managed application](../README.md#managed-application) example:
 
-Production, testing, and preview locks use an immutable source commit and
-container digest. The shared application chart creates the corresponding
-Deployment and Service for the `fe` workload.
+- [Metadata](meta.yaml) exposes `fe` at `example.scg.sh`, checks `/readyz` on
+  port 8080 and demonstrates [Gateway HTML injection](../../argocd/charts/application/README.md#httpinject).
+  Omit `http.inject` if you don't want the demo script.
+- Compare the [production](instances/production.yaml) and
+  [testing](instances/testing.yaml) locks with the
+  [preview format](../README.md#preview-instances). Each pins its own build.
 
-The application exercises Vault integration in every environment. The response
-exposes only five selected environment variables so their generated secret
-behavior can be inspected without returning the complete process environment.
+## Vault example
 
-The non-sensitive example values demonstrate isolation and preview layering:
+**Use only public demonstration values for these five variables.** The service
+returns them in its response. Expected results with the example values:
 
 | Variable | Production | Testing | Preview result |
 | --- | --- | --- | --- |
@@ -22,6 +23,6 @@ The non-sensitive example values demonstrate isolation and preview layering:
 | `OVERRIDDEN_VALUE` | `production` | `testing-base` | `preview-override` |
 | `PREVIEW_ONLY_VALUE` | unset | unset | `only-from-preview` |
 
-Preview reads the testing path first and its preview path second. It therefore
-inherits `INHERITED_VALUE`, overrides three values, and adds
-`PREVIEW_ONLY_VALUE`.
+[Previews](../README.md#managed-secret-values) inherit `INHERITED_VALUE` from
+testing, override three values and add `PREVIEW_ONLY_VALUE`. The override is
+shared across PRs.

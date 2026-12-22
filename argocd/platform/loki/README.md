@@ -1,11 +1,18 @@
 # Loki
 
-This component stores application Pod logs for Grafana queries. It runs one
-monolithic Loki replica with the TSDB v13 schema and filesystem storage. The
-service is ClusterIP-only; Grafana queries it from the `monitoring` Namespace and
-Alloy writes to it from the `alloy` Namespace.
+Query [application logs](../../../applications/README.md#application-logs) in
+[Grafana](https://grafana.platform.scg.sh). Loki is ClusterIP-only, with no
+public route or application-facing API. Its
+[ingress policy](manifests/network-policy.yaml) allows traffic only from the
+`loki`, `alloy`, and `monitoring` namespaces.
 
-Logs are retained for seven days. Loki requests a `40Gi` `local-data` volume and
+[Alloy's namespace filter](../alloy/README.md) determines what all Grafana users
+can read. Loki authentication and multi-tenancy are disabled. Review access
+before widening collection. Never log credentials, tokens, personal data, or
+other secrets to stdout or stderr.
+
+Loki retains logs for seven days on a single monolithic replica with the TSDB
+v13 schema and filesystem storage. It requests a `40Gi` `local-data` volume and
 retains its claim when the StatefulSet is scaled down or deleted. As with
 Prometheus, this volume is node-local and unreplicated. Node loss can therefore
 make logging unavailable or destroy retained logs. The PVC request is scheduling
@@ -14,15 +21,7 @@ metadata rather than a filesystem quota, so continue monitoring
 
 The lightweight deployment disables the gateway, caches, canary, and distributed
 Loki components. The Pod uses the `RuntimeDefault` seccomp profile so that every
-container satisfies the Namespace's restricted Pod Security policy. Network policy
-accepts ingress only from Loki itself, Alloy, and monitoring. There is no public
-route or application-facing Loki API.
-
-Alloy's application-label filter is the data boundary: Loki authentication and
-multi-tenancy are disabled because this is one internal application-log tenant.
-Do not broaden the collector without reviewing what Grafana's application users
-would be able to read. Applications must not write credentials, tokens, personal
-data, or other secrets to stdout or stderr.
+container satisfies the Namespace's restricted Pod Security policy.
 
 Validate chart rendering and the storage, retention, network, and exposure
 invariants with:

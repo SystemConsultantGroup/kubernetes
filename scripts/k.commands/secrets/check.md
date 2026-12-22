@@ -1,7 +1,6 @@
 # check
 
-Checks the local age recipient, generated SOPS configuration, and encrypted
-secret files.
+Checks the local age recipient, SOPS configuration, and secret decryption.
 
 ## Behavior
 
@@ -11,8 +10,10 @@ The command verifies that:
 - `.sops.yaml` matches the generated configuration; and
 - every encrypted top-level `secrets/*.yaml` file decrypts successfully.
 
-It prints `OK: <path>` for each decrypted file and the local `Recipient` at the
-end. `secrets/state.yaml` itself is excluded from the encrypted-file scan.
+It discards plaintext, prints `OK: <path>` for each successful decryption,
+and prints the local recipient at the end. It skips the public recipient map
+`secrets/state.yaml`. Success does not verify other recipients' access or
+check secret values for placeholders.
 
 ## Usage
 

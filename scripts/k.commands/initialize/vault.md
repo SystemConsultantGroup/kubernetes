@@ -1,42 +1,11 @@
 # vault
 
-Initializes and configures the Vault deployment reconciled by Argo CD.
+Initializes or configures the Vault deployment managed by Argo CD.
 
-## Behavior
-
-The command:
-
-1. verifies that the external KMS Worker is healthy;
-1. decrypts the Transit token from `secrets/vault.yaml` and materializes the
-   `vault/vault-transit-seal` Kubernetes Secret;
-1. waits for the Argo CD-managed Vault pod and API;
-1. if Vault is uninitialized, initializes it with five recovery shares and a
-   threshold of three;
-1. immediately encrypts the one-time initialization response into
-   `secrets/vault-recovery.yaml`;
-1. enables the file audit device, KV v2 at `kv`, and Kubernetes authentication;
-1. creates the shared managed-application policy and Kubernetes-auth role;
-1. creates the namespace-scoped MySQL backup policy and Kubernetes-auth role;
-1. creates the Bindizr database and cert-manager DNS policies and namespace-scoped
-   Kubernetes-auth roles;
-1. configures GitHub authentication through Argo CD Dex, makes it the default
-   web UI method, and maps the `active` and `platform` teams to Vault policies;
-   and
-1. waits for `https://vault.platform.scg.sh/v1/sys/health`.
-
-If Vault is already initialized and its recovery file still contains a valid
-initial root token, the command reconciles the privileged configuration.
-After that token is revoked and removed, it validates and retains the recovery
-file without attempting privileged reconciliation. Vault cannot return recovery
-shares or the initial root token a second time.
-
-If initialization succeeds but SOPS encryption fails, the command preserves the
-plaintext response in a mode-`0600` temporary file and prints only its path.
-Secure that file immediately. On success, temporary plaintext is removed.
-
-`secrets/vault-recovery.yaml` is generated output tied to the current Vault
-storage. Commit its encrypted replacement after every destructive reset. It
-cannot initialize a new Vault and becomes obsolete when the Raft data is lost.
+> [!CAUTION]
+> This changes live resources without prompting. If you expect existing data,
+> verify the Raft volume **before running**. The command initializes empty
+> storage automatically and replaces `secrets/vault-recovery.yaml`.
 
 ## Usage
 
@@ -46,16 +15,47 @@ k initialize vault
 
 ## Prerequisites
 
-- The KMS Worker is deployed and healthy at
-  `https://kms.vault.platform.scg.sh`.
-- `secrets/vault.yaml` is decryptable and contains the Worker key backup and
-  Transit token.
-- `secrets/bootstrap.yaml` contains the Dex client secret shared with Vault.
-- The local age key can decrypt the existing recovery file and SOPS has at
-  least one configured recipient for encrypting its replacement.
-- Argo CD has reconciled Vault, cert-manager, the Gateway, and `local-data`.
-- The committed Vault Application and values are present on the repository's
-  `main` branch because the Argo CD Application reads from `main`.
+- The repository kubeconfig reaches the cluster. Argo CD tracks `main` and
+  has deployed Vault, cert-manager, the Gateway, and `local-data`.
+- The KMS Worker is healthy at `https://kms.vault.platform.scg.sh`.
+- The local age key decrypts `secrets/vault.yaml` (Worker key backup and
+  Transit token) and `secrets/bootstrap.yaml`. The command checks **all**
+  bootstrap values, not just the Vault Dex client secret.
+- For fresh storage, SOPS can encrypt and decrypt the new recovery file. For
+  initialized storage, the existing recovery file is present and decryptable.
 
-This is a live operation. It creates cluster resources and may initialize a new
-Vault. It never reinitializes an existing Vault.
+## Behavior
+
+Every run checks the Worker, applies `vault/vault-transit-seal` from the
+Transit token, and waits for `vault-0` and its API.
+
+**Fresh storage:** The command initializes Vault with five recovery shares
+(threshold three), then encrypts and verifies the one-time response with SOPS.
+It enables file auditing, KV v2 at `kv`, and Kubernetes authentication. After
+configuring policies and roles, it waits for
+`https://vault.platform.scg.sh/v1/sys/health`.
+
+**Initialized storage:** The command checks that the recovery file decrypts
+and retains it. It skips privileged configuration if the initial root token is
+missing or fails validation. It does not repeat audit, KV, or Kubernetes auth
+setup or check public health. A successful rerun does not verify those steps.
+
+With a valid initial root token, both paths configure:
+
+- GitHub login through Argo CD Dex and policies for `active` and `platform`;
+- the shared managed-application policy and Kubernetes auth role; and
+- namespace-scoped roles and policies for MySQL backups, Bindizr database
+  access, and cert-manager DNS.
+
+## Recovery
+
+Vault cannot return the initial root token or shares again. If encryption or
+verification fails after initialization, secure the mode-`0600` plaintext
+file at the reported path immediately. Preserve and verify an encrypted copy
+before removing the temporary directory. Never commit plaintext.
+
+Commit the encrypted recovery file after fresh initialization, even if a
+later step fails. It belongs to that Raft data, not a replacement volume, and
+cannot replace the Worker key. See the
+[Vault guide](../../../argocd/platform/vault/README.md) for login verification,
+root token retirement, and recovery limits.

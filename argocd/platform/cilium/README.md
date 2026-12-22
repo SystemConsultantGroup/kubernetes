@@ -1,9 +1,7 @@
 # Cilium
 
-Cilium provides cluster networking, kube-proxy replacement, and network-policy
-and eBPF enforcement. Envoy Gateway owns the Gateway API implementation; Cilium
-remains the CNI and network-policy engine. Its chart version is pinned in
-`state.yaml`; the Application revision must match that pin.
+Cilium provides Pod networking, kube-proxy replacement, and network policy.
+[Envoy Gateway](../envoy-gateway/README.md) handles Gateway API traffic.
 
 ## Bootstrap and ownership
 
@@ -12,16 +10,15 @@ therefore renders and applies the pinned Gateway API and Cilium manifests during
 bootstrap. Once the root Application exists, this Application reconciles the
 same Cilium chart and values with pruning and self-healing.
 
-After bootstrap, change the version and values in Git and let Argo CD perform
-upgrades. Do not use the Cilium CLI to create a second source of desired state.
+For upgrades, change the [version pin](../../../state.yaml), [Application
+revision](application.yaml), and any [values](values.yaml) together in Git.
+Let Argo CD deploy the change rather than upgrading with the Cilium CLI.
 
 ## Talos settings
 
-The values preserve the Talos requirements established by
-[`../../../patches/cilium.yaml`](../../../patches/cilium.yaml): Kubernetes IPAM,
-kube-proxy replacement, host cgroups, KubePrism on `localhost:7445`, and explicit
-capabilities. Cilium's Gateway API controller is disabled because the platform
-Gateway is managed by Envoy Gateway.
+The [Talos patch](../../../patches/cilium.yaml) disables the built-in CNI and
+kube-proxy. Keep the chart's Kubernetes IPAM, kube-proxy replacement, host
+cgroups, KubePrism endpoint (`localhost:7445`), and explicit capabilities.
 
 Cilium Envoy is disabled because Envoy Gateway owns the host-networked public
 proxy. The cluster has no remaining Cilium L7 policies; do not enable both

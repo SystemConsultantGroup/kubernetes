@@ -1,65 +1,37 @@
 # Applications
 
-This directory contains workloads deployed by the SCG platform.
-Application owners normally change these files and submit pull requests.
-Merging to `main` makes the declared state available to Argo CD.
+Open a pull request for changes under `applications/<application>/`. You don't
+need cluster credentials or `k`. **Merging to `main` deploys the change**:
+Argo CD also removes resources deleted from Git. Never commit credentials.
 
-Choose one layout for the application directory:
-
-| Layout | Use it when | Entrypoint |
-| --- | --- | --- |
-| Managed | The shared Deployment, Service, routing, and secret conventions fit | `meta.yaml` and `instances/` |
-| Custom | The application needs Kubernetes resources the shared chart does not expose | `kustomization.yaml` |
-
-Do not mix the layouts or put credentials in application files. Start with the
-managed layout unless it cannot express the workload; it provides stricter
-validation and consistent previews.
+| Task | Where to start |
+| --- | --- |
+| Add an application | Choose [managed](#managed-application) or [custom Kustomize](#custom-kustomize-application), never both. |
+| Change a managed workload | Edit `meta.yaml` for runtime settings shared by all instances. For [secret values](#managed-secret-values), use Vault instead. |
+| Release a managed image | Use the [delivery workflow](../.github/workflows/README.md) in the source repository, or update the target instance's source and image together here. |
+| Investigate a deployment | Check the [application logs](#application-logs). |
 
 ## Managed application
 
-The normal workflow is:
+Start here unless you need resources the
+[shared chart](../argocd/charts/application/README.md#workload-fields) doesn't support.
 
-1. define runtime behavior once in `meta.yaml`;
-1. add an immutable production lock for every workload;
-1. optionally add testing or pull-request preview locks; and
-1. submit the changes together so metadata and locks remain consistent.
-
-A managed application has this shape:
-
-```text
-applications/example/
-  meta.yaml
-  instances/
-    production.yaml
-    testing.yaml
-    preview/
-      web/
-        123.yaml
-```
-
-`meta.yaml` contains workload names and runtime configuration, but never
-`source` or `image`. Stable instance files contain exactly those immutable
-source and image locks. Production is required; testing is optional. Preview
-identity comes from the preview file path.
-
-Application, workload, and generated identity components use lowercase DNS-style
-names. Each complete Argo CD identity must fit 63 characters, including
-`-production`, `-testing`, or `-preview-<workload>-<pull-request>`. Internal
-workload resources can use stable hash suffixes when needed, but Application and
-namespace identities cannot.
-
-After bootstrap, application repositories can maintain these locks through the
-shared [application delivery workflows](../.github/workflows/README.md). The workflow publishes an
-immutable image for `main`, `testing`, or a same-repository pull request and then
-applies the corresponding production, testing, or preview lock here. Closing a
-pull request removes its preview lock.
+1. Choose lowercase DNS-style application and workload names. Leave room for
+   instance suffixes: each [generated name](../argocd/charts/application/README.md#naming-model)
+   for an Application and namespace must fit 63 characters.
+1. Define each workload in `meta.yaml`. Put `source` and `image` only in the
+   instance files (locks).
+1. Create `instances/production.yaml` and, if needed, `instances/testing.yaml`.
+   Each must contain exactly the workload keys from `meta.yaml`, even when you
+   add or rename a workload later.
+1. Submit the files together for [review](#validation-and-detailed-schema).
+   Once merged, you can [automate lock updates](../.github/workflows/README.md)
+   and [previews](#preview-instances) from the source repository.
 
 ### Minimal example
 
-The repository's minimal public HTTP example is
-[`example/`](example/README.md).
-
-`applications/example/meta.yaml`:
+For a public HTTP service, adapt this simplified version of
+[`example/meta.yaml`](example/meta.yaml). Use your own hostname and port:
 
 ```yaml
 fe:
@@ -68,260 +40,115 @@ fe:
     domain: example.scg.sh
 ```
 
-The production, testing, and preview lock files all use the same immutable
-source and image pair in this example.
-The generated identities are:
-
-```text
-example-production
-example-testing
-example-preview-fe-1
-```
-
-Each instance creates a Deployment and Service named `example-fe`.
-The Service listens on port 80 and targets container port 8080.
-Production routing uses `example.scg.sh`; testing and preview use the
-platform-generated hostnames and accept internet clients only from
-`115.145.150.0/24`.
-See the chart README for the complete naming and routing rules.
-
-To inject an element into this workload's managed Gateway responses, add a
-non-empty `http.inject` string:
+Pair it with `instances/production.yaml`. Replace the example repository,
+full lowercase 40-character Git SHA and SHA-256 image digest with values from
+**one build**. Never use a mutable tag. See the
+[actual lock](example/instances/production.yaml) and
+[lock format](../argocd/charts/application/README.md#immutable-locks).
 
 ```yaml
 fe:
-  http:
-    port: 8080
-    domain: example.scg.sh
-    inject: |
-      <script src="/notice.js" defer></script>
+  source:
+    repository: https://github.com/example/frontend.git
+    revision: 0123456789abcdef0123456789abcdef01234567
+  image: registry.example.org/example/frontend@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 ```
 
-The platform attaches an Envoy Gateway Wasm response filter to the matching
-managed HTTPRoute rule when this field is present. Direct in-cluster calls to
-the workload Service remain unchanged. The value is public configuration and
-must not contain secrets. The application must listen on `127.0.0.1` or a
-wildcard address; see the chart README for the fixed response-selection and CSP
-behavior.
+In `example-production`, Service `example-fe` forwards port 80 to container
+port 8080. `domain` adds a public HTTPS route here. Confirm DNS ownership and
+[certificate coverage](../argocd/charts/application/README.md#production-domains)
+before adding a hostname. The active
+[ExternalDNS configuration](../argocd/platform/external-dns-scg.sh/values.yaml)
+only manages `scg.sh`.
+
+The [example application](example/README.md) also demonstrates a
+readiness probe and [HTML injection](../argocd/charts/application/README.md#httpinject).
+Injected content is public; review the response and CSP restrictions before use.
 
 ### Production client CIDRs
 
-Production HTTP access is unrestricted unless the destination workload defines
-`http.allowCIDRs` in `meta.yaml`:
+Managed production routes are public by default. To restrict one, set
+[`http.allowCIDRs`](../argocd/charts/application/README.md#httpallowcidrs)
+on the **destination workload**, as in [Exhibition](exhibition/meta.yaml).
+Removing it reopens access; `0.0.0.0/0` permits all IPv4 clients. Split rules
+if destinations or mirrors need different lists.
 
-```yaml
-admin:
-  http:
-    port: 8080
-    domain: admin.example.org
-    allowCIDRs:
-      - 115.145.150.0/24
-      - 203.0.113.10/32
-```
-
-Only clients in one of these CIDRs can reach this workload through its managed
-production routes. Omit the field to keep a workload public; removing it reopens
-access. An explicit `0.0.0.0/0` allows every IPv4 client. Only IPv4 CIDRs are
-supported; empty lists, `null`, bare addresses, IPv6, and invalid CIDRs are
-rejected. Testing and preview retain the platform's existing restrictions
-regardless of this field.
-
-The setting follows the destination workload, not the domain owner: if `web`
-routes `/api` to `api`, put the API's restriction on `api.http.allowCIDRs`, even
-if `api` has no domain. Destinations sharing a rule, including mirrors, must have
-identical lists; split the rules if their access requirements differ.
-
-This controls managed Gateway ingress, not direct Service calls, application
-proxying, or routes owned by another application. An upstream proxy's address is
-the client address unless the platform explicitly configures trusted client-IP
-forwarding. Ask platform reviewers to check that boundary before restricting a
-proxied domain. See the chart's
-[`http.allowCIDRs` reference](../argocd/charts/application/README.md#httpallowcidrs)
-for routing details. Application owners only edit metadata and submit a PR;
-no cluster credentials or `k` access are needed.
+This controls managed Gateway ingress only, not direct Service calls,
+application proxies or other applications' routes. Ask platform reviewers to
+verify which client IP the Gateway sees behind a proxy before relying on it.
 
 ### CPU and memory
 
-Set `resources` per workload in `meta.yaml` when the defaults do not fit.
-With no settings, new containers request `100m` CPU and `128Mi` memory.
-Testing and preview default to a `1Gi` memory limit. Specify a matching or
-larger limit if requesting more memory. Production has no default limit.
+Before changing `resources` or `replicas`, check the
+[defaults and quotas](../argocd/charts/application/README.md#defaults-and-quotas)
+for every instance. Leave room for rolling updates. If you request more than
+`1Gi` memory, explicitly raise the limit to cover the request in testing and
+preview. Explain additional capacity needs in your pull request.
 
-Before increasing replicas or requests, check the
-[namespace budgets](../argocd/charts/application/README.md#defaults-and-quotas).
-Include room for a rolling update. If a workload needs more than its budget,
-explain the requirement in the pull request for platform review.
+### Route to another workload
 
-### Full example
-
-`meta.yaml` can configure multiple workloads and route between them:
-
-```yaml
-web:
-  replicas: 2
-  resources:
-    requests:
-      cpu: 100m
-      memory: 128Mi
-    limits:
-      cpu: 500m
-      memory: 512Mi
-  env:
-    - name: LOG_LEVEL
-      value: info
-    - name: PORT
-      value: "8080"
-  envFrom:
-    - configMapRef:
-        name: shop-config
-  readinessProbe:
-    httpGet:
-      path: /ready
-      port: http
-    periodSeconds: 10
-  http:
-    port: 8080
-    domain:
-      name: shop.example.org
-      external: false
-    rules:
-      - name: api
-        matches:
-          - path:
-              type: PathPrefix
-              value: /api
-        backendRefs:
-          - name: api
-            port: 80
-      - name: web
-        backendRefs:
-          - name: web
-            port: 80
-
-api:
-  replicas: 2
-  resources:
-    requests:
-      cpu: 100m
-      memory: 256Mi
-  envFrom:
-    - secretRef:
-        name: shop-api-secrets
-  readinessProbe:
-    httpGet:
-      path: /healthz
-      port: http
-  http:
-    port: 9000
-```
-
-The `api` workload has a Service but no public route because it has no domain.
-The `web` rules route `/api` to the `api` Service and all other traffic to the
-`web` Service.
-Backend references use workload keys; the chart expands local workload
-references to their generated Service names.
-
-The corresponding production instance must lock both workloads:
-
-```yaml
-web:
-  source:
-    repository: https://github.com/example/shop-web.git
-    revision: 0123456789abcdef0123456789abcdef01234567
-  image: registry.example.org/example/shop-web@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
-
-api:
-  source:
-    repository: https://github.com/example/shop-api.git
-    revision: fedcba9876543210fedcba9876543210fedcba98
-  image: registry.example.org/example/shop-api@sha256:fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210
-```
-
-Each source revision must be a full lowercase 40-character Git SHA.
-Each image must be a lowercase fully qualified OCI reference pinned by a
-64-character lowercase SHA-256 digest.
-The source and image should come from the same build.
+To serve a web UI and API on one domain, follow the
+[two-workload example](../argocd/charts/application/README.md#httprules).
+Add `web` and `api` to `meta.yaml` and lock both in production and, if enabled,
+testing. Even without its own domain, `api` **is public** through `web` at
+`/api`. Set `api.http.allowCIDRs` to restrict that destination.
 
 ### Preview instances
 
-Place a preview lock at:
-
-```text
-applications/example/instances/preview/web/123.yaml
-```
-
-The file contains only the selected workload's lock:
+The delivery workflow creates or updates a preview for a same-repository pull
+request and removes its lock on close. For a manual preview, put just `source`
+and `image` at the top level of `instances/preview/<workload>/<pull-request>.yaml`.
+Use the positive PR number without leading zeros. For example,
+`example/instances/preview/fe/123.yaml` creates `example-preview-fe-123`.
+Unlike a production lock, the file has no `fe:` wrapper:
 
 ```yaml
 source:
-  repository: https://github.com/example/shop-web.git
-  revision: 0123456789abcdef0123456789abcdef01234567
-image: registry.example.org/example/shop-web@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+  repository: https://github.com/example/frontend.git
+  revision: fedcba9876543210fedcba9876543210fedcba98
+image: registry.example.org/example/frontend@sha256:fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210
 ```
 
-The generated preview identity is:
-
-```text
-<application>-preview-<workload>-<pull-request>
-```
-
-Preview deployments use one replica. A preview renders only the selected
-workload; references to other local workloads target their testing Services.
+Only the selected workload runs, with one replica. If a route references other
+local workloads, set up testing first: the route uses their testing Services.
+For the [HTTP example](#minimal-example), the testing and preview hosts are
+`example.testing.scg.sh` and `example-fe-123.preview.scg.sh`. Internet access
+is limited to `115.145.150.0/24` regardless of `allowCIDRs`.
 
 ### Managed secret values
 
-Managed workloads automatically receive environment values from the platform's
-Vault integration when a corresponding path exists. Application metadata never
-contains Vault configuration or plaintext values. Production and testing use
-their own paths; previews inherit testing values and then apply a shared preview
-override for the selected workload.
+Have an authorized team member set runtime secrets in
+[Vault](../argocd/platform/vault/README.md#managing-application-values), not
+in `meta.yaml`. Managed workloads receive them as environment variables.
+Validate required values at startup: a missing Vault path is allowed.
 
-Applications must validate required values at startup because a missing Vault
-path is allowed. Testing credentials must be safe for preview code. Members
-responsible for secret values should follow the
-[Vault application-value workflow](../argocd/platform/vault/README.md#managing-application-values).
+Production and testing have separate paths. **Preview code inherits testing
+values**, then applies overrides shared by all previews of that workload.
+Use only sandbox credentials safe for unreviewed code.
 
 ## Application logs
 
-Grafana at <https://grafana.platform.scg.sh> provides the Git-managed
-`Application Logs` dashboard. The platform collects container stdout and stderr
-from every Pod in the Namespaces generated for applications under this
-directory. The ApplicationSets mark those Namespaces with the application and
-instance type, so both managed and custom Kustomize applications are included
-without logging-specific Pod labels. Pods in platform, system, or other
-unmarked Namespaces are excluded.
+Open **Application Logs** in [Grafana](https://grafana.platform.scg.sh) and
+filter by application and instance type, then workload, Pod or container.
+All Pods in labeled managed and custom namespaces contribute stdout and stderr;
+no extra Pod labels are needed. Unmarked namespaces are excluded.
 
-Logs are shared with the same Grafana users who can view cluster metrics and are
-retained for seven days on unreplicated node-local storage. They are an
-operational convenience rather than an audit archive. Write logs to stdout or
-stderr, prefer structured JSON when useful, and keep request IDs in the log body
-rather than Kubernetes labels. Never log credentials, tokens, session values,
-personal data, or other secrets.
+Anyone with Grafana metrics access can see these logs. **Never log credentials,
+tokens, session values or personal data.** Keep request IDs in the log body,
+not labels. Logs are retained for seven days on unreplicated node-local
+storage. Don't rely on them as an audit archive.
 
 ## Custom Kustomize application
 
-A custom application has a standard Kustomize entrypoint at its root:
+Define all resources in `applications/<application>/kustomization.yaml`
+(not `kustomize.yaml`), as in the [Discord bot](individual-obinox-discord-bot/README.md).
+Do not add `meta.yaml` or `instances/`. There are no managed testing or preview
+instances.
 
-```text
-applications/example/
-  kustomization.yaml
-  resources.yaml
-```
-
-The generated Argo CD Application and namespace are named:
-
-```text
-<application>
-```
-
-Use `kustomization.yaml`, not `kustomize.yaml`. Do not add `meta.yaml` or an
-`instances/` tree. Custom applications do not receive managed testing or preview
-instances; define every desired resource in the Kustomization.
-
-Resources with an explicit namespace may target only the application's generated
-namespace. Normally, let Argo CD create that Namespace. If the Kustomization
-must declare it, use the application name and preserve the labels that identify
-it for platform services such as log collection:
+The Application and namespace both use the application directory name. Explicit
+namespaces may target **only that namespace**. Let Argo CD create it whenever
+possible. If you must declare a Namespace, preserve the platform labels,
+including these for log collection:
 
 ```yaml
 metadata:
@@ -331,32 +158,15 @@ metadata:
     platform.scg.sh/instance-type: custom
 ```
 
-Platform review of merged Git changes is the authorization boundary;
-application developers receive no cluster or `k` credentials.
-
 ## Validation and detailed schema
 
-Platform engineers run repository checks during review to validate the managed
-or custom layout, required production lock, workload consistency, preview
-identity, generated name limits, and local renders. Application developers do
-not need access to the platform-only `k` command.
+Before requesting review, check that the diff contains only the intended
+workloads, locks, routes and Services. Call out public access changes, removals
+and any data migration or cutover. Keep local configuration and credentials out
+of the PR. The managed chart rejects unknown fields; use the
+[field reference](../argocd/charts/application/README.md) for supported options.
 
-Before requesting review, confirm that:
-
-- the application directory uses only one layout;
-- every stable lock contains exactly the workloads in `meta.yaml`;
-- every lock uses a full commit SHA and digest-pinned image from the same build;
-- preview workload and pull-request identities match the file path;
-- domains, routes, and referenced Services are intentional; and
-- no plaintext credential or local configuration file is included.
-
-The shared chart validates effective workload configuration with a generated
-strict JSON schema.
-It accepts only the fields documented in
-[`../argocd/charts/application/README.md`](../argocd/charts/application/README.md),
-including Kubernetes-native resources, environment sources, readiness probes,
-and Gateway API HTTP route rules.
-
-The ApplicationSets that turn these files into Argo CD Applications are
-explained in
-[`../argocd/application-sets/README.md`](../argocd/application-sets/README.md).
+**Platform reviewers:** Git review is the authorization boundary. Run repository
+checks and review affected local renders, including generated names, namespaces,
+secret references and routing. See [ApplicationSets](../argocd/application-sets/README.md)
+for how files become deployments.

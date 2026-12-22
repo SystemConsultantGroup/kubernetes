@@ -2,18 +2,14 @@
 
 Forwards cluster services to ports on the local machine.
 
-## Commands
-
-- `argocd` forwards the Argo CD server to `http://localhost:8080`.
-
 ## Usage
 
-```text
-k forward <command> [args...]
+```bash
+k forward argocd
 ```
 
-Running `k forward` lists subcommands.
-Use `k forward --help` for this page.
+Running `k forward` lists subcommands. Currently `argocd` forwards the Argo CD
+server to `http://localhost:8080`.
 
 ## Prerequisites
 

@@ -2,21 +2,22 @@
 
 Installs Kubernetes on Talos and ensures local credentials.
 
+This runs `k apply` on **every declared node** without prompting, even if
+etcd is already running. Review addresses, disk selectors, and patches first.
+
 ## Behavior
 
 The command runs these steps in order:
 
 1. ensures `talosconfig` matches `state.yaml` and encrypted Talos secrets;
 1. runs `k apply` for every declared node;
-1. bootstraps etcd on the main node when it is not already a member;
-1. waits for Talos and Kubernetes health on every node; and
-1. ensures the repository-root `kubeconfig` can reach the API.
+1. attempts etcd bootstrap if `talosctl etcd members` fails on the main node;
+1. runs `k wait talos` to check all declared control-plane nodes; and
+1. runs `k ensure kubeconfig` to check or retrieve Kubernetes credentials.
 
-Etcd bootstrap retries every 10 seconds for up to 10 minutes. Connection errors
-printed during those retries are labeled as expected while Talos starts. On
-first boot, `k apply` uses `--insecure` only when the node's unauthenticated machine-status
-endpoint confirms Talos maintenance mode. An unreachable node or any other
-authentication failure stops installation.
+A failed member query can mean a connection problem, not just an empty
+cluster. Bootstrap retries every 10 seconds for up to 10 minutes while Talos
+starts. Check connectivity and etcd state before retrying a failed install.
 
 ## Usage
 
@@ -30,8 +31,7 @@ k install kubernetes
 - Every declared node has `patches/<node>.yaml`, plus the shared worker and
   Cilium patches.
 - `state.yaml` pins the Talos schematic, Talos version, and Kubernetes version.
-- The declared node addresses are correct and the nodes are powered on when
-  their configuration is applied; first-boot nodes may use the insecure path.
+- All nodes are reachable. For first boot in maintenance mode, `k apply`
+  uses `--insecure` only if the unauthenticated `machinestatus` query succeeds.
 
-The command accepts no arguments and performs live node and cluster changes.
-`talosconfig` and `kubeconfig` are written with mode `600`.
+The command accepts no arguments. Both credential files use mode `600`.

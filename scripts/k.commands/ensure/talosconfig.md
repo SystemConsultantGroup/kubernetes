@@ -9,9 +9,8 @@ install image, and versions in `state.yaml`, plus encrypted
 `secrets/talos.yaml`. It configures the main node as the endpoint and compares
 the result with `talosconfig`.
 
-A matching file is retained. A missing or stale file is replaced atomically.
-The resulting file has mode `600`; decrypted input exists only in temporary
-files that are removed before the command exits.
+The command keeps an identical file and replaces a missing or different one.
+It sets mode `600` and removes the temporary decrypted input on exit.
 
 ## Usage
 
@@ -25,5 +24,4 @@ k ensure talosconfig
 - `secrets/talos.yaml` is decryptable with the local age key.
 
 The command accepts no arguments and does not contact or change the cluster.
-Use a Talos operation or health command when live connectivity must also be
-verified.
+Use `k wait talos` to check live connectivity and cluster health.

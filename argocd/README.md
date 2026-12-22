@@ -1,63 +1,54 @@
-# Argo CD configuration
+# Argo CD
 
-This directory contains the GitOps root, platform Applications, ApplicationSets,
-projects, and shared managed-application chart.
-Argo CD follows `main` and reconciles with pruning and self-healing enabled.
+Argo CD reconciles `main` with pruning and self-healing. Use Git for ordinary
+changes and upgrades. The [Argo CD UI](https://argocd.platform.scg.sh) uses
+GitHub sign-in and defaults to read-only access.
+
+| Task | Start here |
+| --- | --- |
+| Deploy or update an application | [Application guide](../applications/README.md) |
+| Check why an application appeared, disappeared, or changed namespace | [ApplicationSets](application-sets/README.md) |
+| Change how managed workloads render | [Shared chart](charts/README.md) |
+| Troubleshoot a cluster service | [Platform components and sync order](platform/README.md) |
+| Review permitted repositories, destinations, or resource kinds | [AppProjects](projects/README.md) |
+
+The [root Application](root-application.yaml) reconciles [this Kustomization](kustomization.yaml).
+Before merging a platform change, check affected namespaces, permissions, sync
+waves, credentials, and cluster-scoped resources.
 
 ## Bootstrap
 
-After Kubernetes and Cilium are available, an operator runs:
+Use [`k install argocd`](../scripts/k.commands/install/argocd.md) only during
+initial setup or recovery **before GitOps is available**. Kubernetes and Cilium
+must already work. The command changes the live cluster without prompting.
 
-```bash
-k install argocd
-```
-
-The command renders and applies the pinned Argo CD chart, creates bootstrap
-Secrets from encrypted values, and applies
-[`root-application.yaml`](root-application.yaml). The root Application then
-reconciles this directory and assumes ongoing ownership of Argo CD itself,
-Cilium, Gateway API, and the remaining platform desired state. The initial admin
-Secret is removed; access uses the GitHub OAuth configuration in
-[`values.yaml`](values.yaml).
-
-`values.yaml` is shared by bootstrap rendering and the Argo CD Application. Its
-OAuth client secret is read from encrypted bootstrap data and must not be
-committed here.
+It installs the pinned chart, creates Secrets from encrypted bootstrap values,
+applies the root Application, and removes the initial admin Secret. The root
+then manages Argo CD itself, Cilium, Gateway API, and other platform services.
+Bootstrap and ongoing reconciliation share [the same values](values.yaml).
+Keep OAuth and webhook secrets out of that file.
 
 ## Access and refresh
 
-The normal GitHub team has read-only Argo CD access.
-Application changes are made in Git and automated sync remains enabled for the
-controllers.
+Configure **both** GitHub repository webhooks for push events with
+`application/json` and the same `ARGOCD_GITHUB_WEBHOOK_SECRET` from encrypted
+bootstrap data:
 
-GitHub push webhooks use these paths on `argocd.platform.scg.sh`:
+| URL | What it refreshes |
+| --- | --- |
+| `https://argocd.platform.scg.sh/api/webhook` | Existing Applications via the Argo CD API server |
+| `https://argocd.platform.scg.sh/applicationset-webhook` | File discovery via the ApplicationSet controller |
 
-- `/api/webhook` refreshes the Argo CD API server;
-- `/applicationset-webhook` refreshes the ApplicationSet controller.
-
-The second path is rewritten internally to the ApplicationSet webhook endpoint.
-Create both GitHub repository webhooks with the same secret and the push event.
-Git polling remains enabled at 180 seconds as a fallback.
-Webhook delivery uses `application/json` and the encrypted
-`ARGOCD_GITHUB_WEBHOOK_SECRET` value.
-
-## Directory map
-
-- [`application-sets/`](application-sets/README.md) discovers managed, preview,
-  and custom applications.
-- [`charts/`](charts/README.md) contains the shared managed-application renderer.
-- [`platform/`](platform/README.md) defines Applications for cluster services.
-- [`projects/`](projects/README.md) defines source, destination, and resource
-  permissions.
-- [`kustomization.yaml`](kustomization.yaml) assembles the root resources.
-- [`root-application.yaml`](root-application.yaml) is applied during bootstrap.
+The Gateway rewrites the second path to the controller's `/api/webhook`.
+If deliveries fail, Argo CD polls Git every 120 seconds plus up to 60 seconds
+of jitter. Managed ApplicationSet generators poll every 180 seconds.
 
 ## Scheduling priority
 
 The root installs [non-preempting PriorityClasses](priority-classes.yaml) in
-wave 0, before the ApplicationSets. None is a global default. They order
-pending pods without reserving cores or evicting running pods to make room.
-A non-preempting pod can still be preempted by another class.
+wave 0, before the ApplicationSets. They order pending Pods without reserving
+cores or evicting running Pods. A non-preempting Pod can still be preempted by
+another class. None of these classes is the global default.
 
 | Priority | Intended use |
 | ---: | --- |
@@ -67,22 +58,7 @@ A non-preempting pod can still be preempted by another class.
 | -1000 | `scg-testing` for managed testing instances |
 | -2000 | `scg-preview` for managed previews |
 
-The two higher classes are opt-in. Assigning a class changes a pod template
-and can cause a rollout. Keep PXC, Vault and other stateful workloads at their
-current priority until a supervised change is safe. Review custom applications
-for explicit priority settings; the higher classes are for platform use only.
-
-## Change guidance
-
-Application owners should normally edit
-[`../applications/`](../applications/README.md).
-Changes here can affect multiple workloads, namespaces, or cluster-wide
-services.
-Review ApplicationSet discovery, project permissions, sync waves, secrets, and
-cluster-scoped resources before merging.
-
-Change desired state in Git rather than editing Argo CD-managed resources in the
-cluster.
-Use Git for ordinary Argo CD configuration and chart upgrades. Re-run
-`k install argocd` only when recovering bootstrap state before GitOps is
-available.
+The two higher classes are opt-in and reserved for platform use. Check custom
+applications for explicit priority settings. Assigning a class changes the Pod
+template and can trigger a rollout. Plan a supervised change before assigning
+one to PXC, Vault, or another stateful workload.

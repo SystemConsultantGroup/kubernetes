@@ -14,9 +14,8 @@ It removes descriptions, makes structured objects strict, normalizes Kubernetes
 argocd/charts/application/values.schema.json
 ```
 
-`--check` compares the generated result with the committed file and exits with
-an error when it is stale.
-It does not modify files.
+`--check` compares the result with the file in your working tree. It exits
+with an error if the file is missing or stale, without writing to the chart.
 
 ## Usage
 
@@ -32,5 +31,6 @@ k render application-schemas --check
 - Network access to the pinned definitions on `raw.githubusercontent.com` is
   available.
 
-Edit `values.schema.source.json`, never the generated schema, then run the
-command without `--check` and review the diff.
+Edit `argocd/charts/application/values.schema.source.json` or the relevant
+version pin, never the generated schema. Rerun without `--check` and review
+the diff.

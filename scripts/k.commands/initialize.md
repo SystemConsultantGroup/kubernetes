@@ -1,13 +1,13 @@
 # initialize
 
-Performs privileged service initialization around the GitOps lifecycle.
+Sets up Grafana Secrets or initializes Vault on a live cluster.
 
-## Commands
+## Subcommands
 
-- `monitoring` materializes Grafana's Dex client and stable administrator
-  Secrets before the monitoring resources reconcile, or rotates them later.
-- `vault` initializes fresh Vault storage and configures privileged APIs, or
-  reconciles configuration while a valid bootstrap root token remains.
+- `monitoring` creates or updates Grafana's Dex client and administrator
+  Secrets on an existing cluster. `k install argocd` also sets these up.
+- `vault` initializes fresh storage or updates policies and roles while a
+  valid bootstrap root token remains. Run it after Argo CD deploys Vault.
 
 ## Usage
 
@@ -15,6 +15,5 @@ Performs privileged service initialization around the GitOps lifecycle.
 k initialize <command>
 ```
 
-Running `k initialize` lists subcommands. Initialization changes live state and
-is intentionally separate from `k install`, which stops after bootstrapping the
-Argo CD root.
+Running `k initialize` lists subcommands. Both subcommands change live state
+without prompting. Review `k initialize <command> --help` before proceeding.

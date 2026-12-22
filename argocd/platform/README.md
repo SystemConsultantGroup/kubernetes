@@ -1,83 +1,48 @@
 # Platform components
 
-This directory defines the cluster services that support applications.
-Each active component is an Argo CD `Application` assembled by
-[`../kustomization.yaml`](../kustomization.yaml) and assigned to the `platform`
-AppProject.
+Use the table below to trace a problem from the affected service to its
+dependencies. For an application deployment, first check the generated
+Application in [Argo CD](../README.md) and its [project permissions](../projects/README.md).
 
 ## Components
 
-| Directory | Purpose |
+| Task or symptom | Where to look, in order |
 | --- | --- |
-| [`argocd/`](argocd/README.md) | Argo CD chart, namespace resources, and public route |
-| [`gateway-api/`](gateway-api/README.md) | Upstream standard Gateway API definitions |
-| [`cilium/`](cilium/README.md) | CNI, kube-proxy replacement, eBPF, and network policy |
-| [`cloudflared/`](cloudflared/README.md) | Private Cloudflare Tunnel connector for selected cluster services |
-| [`envoy-gateway/`](envoy-gateway/README.md) | Envoy Gateway controller and Gateway-specific CRDs |
-| [`cert-manager/`](cert-manager/README.md) | ZeroSSL Cloudflare issuer and platform certificates |
-| [`external-dns-scg.sh/`](external-dns-scg.sh/README.md) | Cloudflare records for `scg.sh` Gateway HTTPRoutes |
-| [`external-secrets/`](external-secrets/README.md) | Synchronizes external values into namespaced Kubernetes Secrets |
-| [`gateway/`](gateway/README.md) | Envoy public Gateway, listener policies, and `gateway-system` namespace |
-| [`local-path-provisioner/`](local-path-provisioner/README.md) | Dynamic node-local volumes from Talos user storage |
-| [`mysql/`](mysql/README.md) | PXC cluster resources and namespaced Vault integration |
-| [`percona-operator/`](percona-operator/README.md) | Reconciles Percona XtraDB Cluster resources in `mysql` |
-| [`reloader/`](reloader/README.md) | Rolls managed workloads when referenced Secrets change |
-| [`monitoring/`](monitoring/README.md) | Prometheus metrics and Dex-authenticated Grafana |
-| [`loki/`](loki/README.md) | Node-local, seven-day application log storage |
-| [`alloy/`](alloy/README.md) | Collects application-Namespace Pod logs from every node for Loki |
-| [`vault/`](vault/README.md) | Vault server with Raft storage and Cloudflare Worker auto-unseal |
-| [`external-dns-scg.skku.ac.kr/`](external-dns-scg.skku.ac.kr/README.md) | Inactive RFC2136 reference configuration |
-| [`bindizr/`](bindizr/README.md) | Bindizr DNS control plane, BIND secondaries, and web UI |
+| Changes aren't appearing | [Argo CD](argocd/README.md), [ApplicationSet discovery](../application-sets/README.md), root sync order below |
+| Pod or Service connectivity | [Cilium networking and policy](cilium/README.md) |
+| Public route fails | [Gateway and route conditions](gateway/README.md), [Envoy Gateway controller](envoy-gateway/README.md), [Gateway API definitions](gateway-api/README.md) |
+| DNS or TLS fails | [cert-manager issuers and challenges](cert-manager/README.md), [ExternalDNS for `scg.sh`](external-dns-scg.sh/README.md), [Bindizr and BIND](bindizr/README.md) |
+| Private tunnel fails | [Cloudflare Tunnel](cloudflared/README.md) |
+| Missing or stale environment values | [Vault paths and roles](vault/README.md), [External Secrets synchronization](external-secrets/README.md), [Reloader rollouts](reloader/README.md) |
+| Volume pending or out of space | [Local path provisioner](local-path-provisioner/README.md), [Talos data volume](../../patches/README.md#disk-selectors) |
+| Database or backup fails | [MySQL clusters and recovery](mysql/README.md), [Percona operator](percona-operator/README.md) |
+| Metrics or logs missing | [Grafana and Prometheus](monitoring/README.md), [Loki storage](loki/README.md), [Alloy collection](alloy/README.md) |
 
-For common investigations, follow the complete controller chain:
+## Sync order
 
-| Symptom or task | Start here | Then check |
-| --- | --- | --- |
-| Public route | Gateway and HTTPRoute conditions | cert-manager, then ExternalDNS |
-| Managed secret | Vault path and policy | External Secrets, then Reloader |
-| Stateful local volume | StorageClass and PersistentVolume | local path provisioner, node path, and Talos volume |
-| GitOps reconciliation | Generated or platform Application | AppProject permissions and root sync wave |
+The [root Kustomization](../kustomization.yaml) includes each active component's
+Application in the `platform` project. Argo CD starts reconciliation in waves;
+a later wave does **not** guarantee that earlier services are ready.
 
-Active components use automated sync, pruning, and self-healing. The root uses
-this reconciliation order:
+| Wave | Components |
+| --- | --- |
+| 1 | Gateway API, Cilium, Envoy Gateway, External Secrets, local path provisioner |
+| 2 | Gateway, cert-manager, Percona PXC Operator, Reloader |
+| 3 | Argo CD, Cloudflare Tunnel, ExternalDNS, monitoring, Loki, Alloy, MySQL, Vault, Bindizr |
 
-| Wave | Components | Dependency intent |
-| --- | --- | --- |
-| 1 | Gateway API, Cilium, Envoy Gateway, External Secrets, local path provisioner | APIs, networking, Gateway controller, and storage foundations |
-| 2 | Gateway, cert-manager, Percona PXC Operator, Reloader | public Gateway, certificates, and application support controllers |
-| 3 | Argo CD, Cloudflare Tunnel, ExternalDNS, monitoring, Loki, Alloy, MySQL resources, Vault, Bindizr | externally routed, private access, observability, and stateful services |
-
-A wave starts child Application reconciliation in order; it does not wait for
-one component's complete health before starting the next wave. Bootstrap
-credentials are created by `k install argocd` from encrypted values. Never put
-tokens in platform values files.
-
-Vault uses the non-default `local-data` class, HTTPS at
-`vault.platform.scg.sh`, and the Transit-compatible Worker at
-`kms.vault.platform.scg.sh`. Initialization, recovery, and the managed secret
-contract are documented in the
-[Vault component README](vault/README.md).
+When adding a component, include its Application in the root Kustomization.
+Check dependencies, namespace, permissions, and cluster-scoped resources before
+merging. Automated sync, pruning, and self-healing apply. Use [encrypted
+bootstrap values](../../secrets/README.md) or Vault, never plaintext tokens in
+component values.
 
 ## Public routing
 
-The public Gateway accepts routes from namespaces labeled:
+Only namespaces labeled `gateway.scg.sh/public: "true"` can attach routes or
+ListenerSets to the public Gateway. Testing and preview use wildcard DNS and
+certificates. Production domains with `external: true` require external DNS
+and TLS termination.
 
-```yaml
-gateway.scg.sh/public: "true"
-```
-
-The active ExternalDNS instance observes Gateway HTTPRoutes and manages `scg.sh`
-records through Cloudflare.
-Testing and preview listeners use wildcard DNS records and certificates from
-ExternalDNS and cert-manager. Production domains marked external are excluded
-from this DNS and certificate flow.
-
-## Changes
-
-Keep each component's Application here and include it in
-[`../kustomization.yaml`](../kustomization.yaml).
-Select the narrowest suitable AppProject permissions and review sync waves,
-namespaces, credentials, and cluster-scoped resources before merging.
-
-Files under `external-dns-scg.skku.ac.kr/` end in `.example` and are inactive
-reference configuration until a complete DNS and secret setup is approved.
+ExternalDNS manages only `scg.sh`. The [RFC2136 ExternalDNS example](external-dns-scg.skku.ac.kr/README.md)
+is inactive. A DNS-01 challenge through Bindizr does not publish application
+address records.

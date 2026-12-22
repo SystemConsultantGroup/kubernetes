@@ -1,54 +1,42 @@
 # Alumni storage
 
-Dedicated, internal-only Redis for the new alumni production deployment.
-The application reuses an existing MinIO service and the existing alumni MySQL.
-This application does not provision MinIO or change the legacy cluster.
-Argo CD discovers this custom application as namespace `alumni-storage`.
+This custom application runs Redis in `alumni-storage` for
+[Alumni production](../alumni/README.md). MySQL and MinIO are managed
+separately. Deploying Redis does not change the legacy cluster.
 
-## Before merging
+## Redis credentials
 
-Create these KV v2 secrets through the Vault UI (plain strings, no base64):
+Before startup, set `REDIS_PASSWORD` at
+`kv/applications/alumni-storage/production/redis` in the Vault UI. Enter a new
+strong random string without base64 encoding. Never reuse legacy or MySQL
+backup credentials. The [ExternalSecret](vault.yaml) uses the `applications`
+role. Redis cannot start without a nonempty password.
 
-| Path under kv | Required keys |
-| --- | --- |
-| applications/alumni-storage/production/redis | REDIS_PASSWORD |
-
-Use new strong random credentials. Do not reuse legacy or MySQL backup credentials.
-Missing Secrets keep the containers from starting; no insecure defaults are used.
-The custom application declares its own ExternalSecrets using the existing
-`applications` Vault role. Credential changes trigger Reloader; coordinate Redis
-password rotation with the backend to avoid an authentication outage.
+**Coordinate rotation** with the [backend](../alumni/README.md#backend-credentials).
+`SPRING_DATA_REDIS_PASSWORD` must match. Reloader restarts Redis on Secret
+changes; updating only one side causes authentication failures.
 
 ## Services and data
 
-- Redis: `redis.alumni-storage.svc.cluster.local:6379`
+Connect to `redis.alumni-storage.svc.cluster.local:6379`. ClusterIP provides no
+public endpoint but does not isolate callers inside the cluster. Authentication
+is required and transport is plaintext.
 
-Redis is ClusterIP only. No Ingress, HTTPRoute, DNS, or public LoadBalancer
-is created. ClusterIP does not isolate callers within the cluster; authentication
-is required and in-cluster transport is plaintext.
-
-Redis uses a 2 GiB `local-data` claim with AOF enabled
-and a 256 MiB no-eviction memory limit. These are initial requested sizes, not
-disk quotas. Redis has a single replica and node-local storage, so it
-is not highly available. PVCs are retained on StatefulSet deletion or scale-down.
-Do not delete claims during rollback. There is no backup for this new volume;
-review recovery requirements before production use.
-
-Pinned image: Redis 7.4.8-alpine.
-Operators must review upstream security/support status before production use.
+[Redis](redis.yaml) runs one replica with AOF and a `256mb` `noeviction`
+threshold. The `2Gi` node-local storage request is not a disk quota. There is
+no replication or backup. The StatefulSet retains claims on deletion or
+scale-down; **do not delete them during rollback**. Platform operators must
+review recovery requirements and upstream support and security for the pinned
+Redis 7.4.8-alpine image before relying on it in production.
 
 ## Upload account
 
-Use the existing MinIO service and bucket `skku-alumni-prod` with a dedicated
-application user/policy with bucket existence/list and object read/write/delete
-permissions scoped to this bucket. Pre-create the bucket so the application does
-not require global bucket creation privileges. Keep the bucket private; the
-backend serves uploaded images. Do not give the backend MinIO root credentials.
-Store `MINIO_ENDPOINT` (the reachable S3 API URL), `MINIO_ACCESS_KEY`, and
-`MINIO_SECRET_KEY` in `kv/applications/alumni/production/be`. No
-`applications/alumni-storage/production/minio` Vault path is required.
-Coordinate version retention, capacity, and independent backups with the MinIO
-operator. Creating a new bucket does not migrate existing production uploads.
+Confirm with the MinIO operator that `skku-alumni-prod` exists before startup.
+Keep it private; the backend serves uploads. Grant a dedicated user bucket existence
+and list access plus object read, write and delete permissions **only for this
+bucket**. Do not grant global bucket creation or use root credentials.
 
-See [Backend credentials](../alumni/README.md#backend-credentials) for the
-application's database, Redis, and upload settings.
+Store the S3 API URL and upload credentials with the
+[backend credentials](../alumni/README.md#backend-credentials), not under
+`alumni-storage`. Coordinate version retention, capacity and independent backups
+with the MinIO operator. A new bucket does not migrate existing uploads.

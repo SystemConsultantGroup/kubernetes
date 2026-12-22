@@ -1,8 +1,13 @@
 # Talos machine patches
 
-This directory contains the Talos configuration fragments used for every node.
-The `k` commands combine the selected node patch with the shared worker and
-Cilium patches before generating a control-plane machine configuration.
+Every node in [cluster state](../state.yaml) needs a matching `<node>.yaml`.
+Talos installation and `k apply` combine it with both shared patches to generate
+a control-plane machine configuration.
+
+> [!CAUTION]
+> `k apply` validates all configurations first, then reconfigures **every
+> declared node** without prompting. It has no dry-run mode. Review node
+> addresses and disk selectors before [applying changes](../scripts/k.commands/apply.md).
 
 ## Files
 
@@ -12,10 +17,9 @@ Cilium patches before generating a control-plane machine configuration.
 | `cilium.yaml` | Shared Cilium prerequisites: no Talos CNI and no kube-proxy |
 | `<node>.yaml` | Node-specific hostname, DNS resolvers, disk selectors, and user volumes |
 
-The node-specific files present are `scc.yaml`, `e1s.yaml`, and `e2s.yaml`.
-Every node listed in [`../state.yaml`](../state.yaml) needs a matching file;
-commented-out nodes are ignored until enabled.
-The current state enables `scc` and `e2s`.
+A patch alone doesn't activate a node. Commented-out entries in `state.yaml`
+are ignored. Keep credentials in [encrypted Talos secrets](../secrets/README.md),
+not in patches.
 
 ## Disk selectors
 
@@ -48,16 +52,4 @@ Each node patch contains a Talos `ResolverConfig` that sets `8.8.8.8` and
 of its defaults or nameservers received from DHCP or the platform, and also
 propagates the nameservers to Kubernetes DNS.
 
-Keep the same two entries in every node patch so newly enabled nodes use the
-same resolver policy.
-
-Do not put credentials here.
-Talos secrets remain in encrypted
-[`../secrets/talos.yaml`](../secrets/talos.yaml).
-
-## Applying changes
-
-`k apply` regenerates and validates every configuration before applying any of
-them to the nodes in `state.yaml`; it is a live operation with no dry-run mode.
-Review the target nodes, disk selectors, and generated intent before running it.
-Kubernetes installation uses the same patch set.
+Repository checks require the same two entries in every node patch.

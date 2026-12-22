@@ -10,9 +10,11 @@ If the file is missing, it creates the parent directory and generates a key.
 It then prints the derived recipient and any matching aliases in
 `secrets/state.yaml`.
 
-The key directory is set to mode `700` and the key file to `600`.
-This command creates only the local key; it does not add the recipient to the
-repository or grant access to encrypted files.
+The command sets the key directory to mode `700` and the file to `600`, even
+when they already exist. Use a private directory, not a shared one.
+
+This does not grant repository access. Share only the public `age1...`
+recipient with the operator approving access, never the key file.
 
 ## Usage
 

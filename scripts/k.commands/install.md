@@ -1,45 +1,45 @@
 # install
 
-Bootstraps the cluster through creation of the Argo CD GitOps root.
+Bootstraps Kubernetes, Cilium, and the Argo CD GitOps root.
+
+> [!CAUTION]
+> `k install` runs the full bootstrap without confirmation, including
+> `k apply` on every declared node. Use `k install --help` to inspect it.
 
 ## Usage
 
-```bash
-k install
-k install <command>
+```text
+k install [command]
 ```
-
-Running `k install` with no subcommand performs the complete bootstrap in this
-order:
-
-1. installs Talos configuration, Kubernetes, and etcd;
-1. renders and applies Gateway API and Cilium bootstrap manifests;
-1. waits for cluster networking; and
-1. renders and applies Argo CD, bootstrap credentials, and the root Application.
-
-The command stops at the GitOps boundary. The root Application reconciles
-Cilium, Gateway API, Argo CD, other platform components, and application
-workloads thereafter. Initialize fresh Vault storage separately with
-`k initialize vault` after its platform Application is available.
 
 ## Subcommands
 
-- `kubernetes` installs Talos configuration, Kubernetes, etcd, and local
-  credentials.
-- `cilium` bootstraps the CNI and Gateway API definitions before Argo CD can run.
-- `argocd` bootstraps Argo CD, required Secrets, and the GitOps root.
+Before changing the cluster, the full command checks bootstrap values, node
+entries, and required files, then runs `k render manifests`. It runs these
+subcommands in order, reusing the rendered manifests:
+
+1. `kubernetes` applies Talos configurations, bootstraps etcd if needed, and
+   obtains local Kubernetes credentials.
+1. `cilium` applies Gateway API and Cilium, then waits for pods across all
+   namespaces.
+1. `argocd` installs Argo CD, bootstrap credentials, and the root Application.
+
+Argo CD then reconciles platform components and workloads from `main`.
+Initialize fresh Vault storage separately with `k initialize vault` after
+Argo CD deploys Vault.
 
 ## Prerequisites
 
-For the full bootstrap:
+- Review node addresses, disk selectors, and versions. All declared nodes
+  must be reachable and have `patches/<node>.yaml`. The shared
+  `patches/worker.yaml` and `patches/cilium.yaml` must also exist.
+- The local age key decrypts `secrets/talos.yaml` and `secrets/bootstrap.yaml`.
+  See `k install argocd --help` for required values and Cloudflare access.
+- `k render manifests` can download the pinned artifacts and render the
+  repository locally.
 
-- every encrypted Talos and bootstrap secret is decryptable and contains real
-  values;
-- every declared node has `patches/<node>.yaml`;
-- `patches/worker.yaml` and `patches/cilium.yaml` exist; and
-- the pinned Gateway API, Cilium, and Argo CD artifacts are reachable.
+## If a step fails
 
-Before changing the cluster, the full command validates bootstrap values and all
-Talos inputs. It stops at the first failure; individual steps can be rerun after
-a partial failure. These are live cluster-changing operations and have no
-confirmation prompt.
+The command stops without rolling back earlier changes. Check what succeeded,
+fix the cause, and resume with the affected subcommand. Rerunning `k install`
+or `k install kubernetes` reapplies all node configurations.

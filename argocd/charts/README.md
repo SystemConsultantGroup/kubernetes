@@ -1,20 +1,13 @@
 # Helm charts
 
-This directory contains Helm charts used by Argo CD.
-[`application/`](application/README.md) renders managed application instances
-from metadata, immutable locks, and an internal instance context, including
-Envoy Gateway route policies for optional response injection.
+The [application chart](application/README.md) renders all managed application
+instances. Application owners should normally edit [application files](../../applications/README.md),
+not the chart.
 
-The application chart owns the managed application schema, resource naming,
-workload rendering, Gateway routing, and optional Envoy Gateway extension policy.
-The Gateway component owns shared listener access policies for production,
-testing, and preview. Application owners should start with the
-[`applications/` workflow](../../applications/README.md); the
-[chart README](application/README.md) is the exhaustive field and rendering
-reference for advanced configuration and platform changes.
+The chart owns workload defaults, resource names, routing, and per-rule access
+and HTML injection policies. The [Gateway](../platform/gateway/README.md) owns
+shared listeners and their access policies.
 
-The chart is platform code rather than a general-purpose application chart.
-A change can affect every managed application.
-Render affected values locally and inspect Deployments, Services, routes,
-certificates, namespaces, and image locks before opening a pull request.
-Do not apply rendered output to a live cluster for ordinary chart validation.
+A chart change can affect every managed application. [Render locally](application/README.md#local-rendering)
+and review production, testing, and preview behavior before merging. Never
+apply rendered output to the live cluster for validation.

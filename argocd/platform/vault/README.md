@@ -1,12 +1,13 @@
 # Vault
 
-This component deploys HashiCorp Vault with the official Helm chart, integrated
-Raft storage, and automatic unseal through the Transit-compatible Cloudflare
-Worker at `kms.vault.platform.scg.sh`.
+To [manage application values](#managing-application-values), sign in to
+<https://vault.platform.scg.sh> with GitHub via OIDC. No change to application
+metadata or Vault configuration is needed.
 
-The current cluster has one physical node, so the single Raft member is durable
-but not highly available. Do not increase `server.ha.replicas` until independent
-nodes and storage are available.
+The official Helm chart runs a single Raft member with automatic unseal through
+the Transit-compatible Cloudflare Worker at `kms.vault.platform.scg.sh`. Vault
+is **not highly available**. Do not increase `server.ha.replicas` without
+independent nodes and storage for a Raft quorum.
 
 ## Storage and TLS
 
@@ -36,9 +37,13 @@ copies of:
 - `VAULT_TRANSIT_SEAL_KEY_V1`, the recovery copy of the Worker's `KMS_KEY_V1`
   binding.
 
-`k initialize vault` materializes the Kubernetes token as
-`vault/vault-transit-seal`. Worker recovery values must only move through
-standard input:
+`k initialize vault` writes the token to `vault/vault-transit-seal`. **Never
+replace `KMS_KEY_V1` after initialization.** Follow the
+[Worker rotation procedure](../../../workers/kms/README.md#key-rotation) and
+retain old versions.
+
+To restore the original Worker bindings, run these commands from the repository
+root. Pass recovery values only through standard input:
 
 ```bash
 sops decrypt --extract '["VAULT_TRANSIT_SEAL_KEY_V1"]' secrets/vault.yaml |
@@ -47,32 +52,31 @@ sops decrypt --extract '["VAULT_TRANSIT_SEAL_TOKEN"]' secrets/vault.yaml |
   (cd workers/kms && bun run wrangler secret put KMS_AUTH_TOKEN)
 ```
 
-Never replace `KMS_KEY_V1` after Vault initialization. Follow the Worker rotation
-procedure and retain old versions.
-
 ## Initialization
 
-Run the installer after Argo CD and the Worker are ready:
+This live operation can initialize a new Vault. Check the
+[prerequisites](../../../scripts/k.commands/initialize/vault.md#prerequisites),
+including SOPS access, a healthy Worker, and Argo CD reconciliation of Vault,
+cert-manager, the Gateway, and `local-data`. Once authorized, run:
 
 ```bash
 k initialize vault
 ```
 
-For a fresh data volume, it initializes Vault, immediately SOPS-encrypts the
-one-time response into `secrets/vault-recovery.yaml`, and configures auditing,
-KV v2, Kubernetes authentication, and shared managed-application access. Commit
-the changed encrypted recovery file after intentionally replacing Vault's data
-volume. On an initialized Vault it validates and retains the existing file.
+- **Fresh data volume:** The command SOPS-encrypts the one-time initialization
+  response into `secrets/vault-recovery.yaml`, then configures auditing, KV v2,
+  Kubernetes roles and policies, and OIDC. Commit the new encrypted recovery
+  file. If encryption fails, immediately secure the temporary plaintext file at
+  the reported path. Vault cannot issue the response again.
+- **Initialized Vault:** The command checks that the recovery file decrypts and
+  retains it. It reconciles roles, policies, and OIDC only with a valid initial
+  root token. That token has been revoked and removed on this deployment.
+  A platform operator must [sign in](#operator-authentication) and apply reviewed
+  policy or authentication changes as a separate planned operation.
 
-The installer reconciles privileged Vault configuration only while the recovery
-file contains a valid initial root token. After that token is revoked and
-removed, committed policy or authentication changes require a platform operator
-to authenticate and apply them as an explicit planned operation; rerunning the
-installer does not reconcile those settings.
-
-The recovery file is generated output tied to the current Raft data. Its shares
-do not substitute for the Worker key and cannot unseal Vault if that key is
-lost.
+Break-glass root token generation requires three of the five recovery shares
+for the current Raft data. These shares cannot replace the Worker key or unseal
+Vault if that key is lost.
 
 ## Operator authentication
 
@@ -93,17 +97,16 @@ login under **Other** for break-glass access. From the CLI, use:
 
 ```bash
 export VAULT_ADDR=https://vault.platform.scg.sh
-vault login -method=oidc role=github
+vault login -no-print -method=oidc role=github
 ```
 
-OIDC tokens have a one-hour TTL, are renewable, and have an eight-hour maximum
-TTL. Use `vault token renew` during an active operator session rather than
-repeating browser login.
+The CLI stores the token without displaying it. Tokens last one hour and can
+be renewed up to eight hours. Use `vault token renew >/dev/null` to renew an
+active session without printing the token.
 
 Test a platform login before revoking the initial root token and removing it
 from `vault-recovery.yaml`. Recovery shares remain the break-glass mechanism if
-Dex or GitHub is unavailable. The current deployment's initial root token has
-been revoked and removed.
+Dex or GitHub is unavailable.
 
 ## Application access
 
@@ -112,18 +115,16 @@ for all managed application SecretStores. The role accepts the `vault-auth`
 ServiceAccount from any namespace and can read every three-segment path below
 `kv/data/applications/`.
 
-Application onboarding does not change Vault configuration. The generated
-SecretStores and ExternalSecrets use the shared role and derived paths described
-in the
-[application chart documentation](../../charts/application/README.md).
-Application and environment separation is therefore a generated-path convention,
-not a Vault authorization boundary; platform review remains required for chart
-or authentication changes.
+The [managed ApplicationSets](../../application-sets/instances.yaml) enable
+[Vault integration](../../charts/application/README.md#managed-vault-environment)
+for stable and preview instances. Generated paths separate applications and
+environments by convention, **not by Vault authorization**. Chart and
+authentication changes require platform review.
 
 ### Managing application values
 
-Members of the GitHub `active` team can manage values through the Vault UI after
-OIDC login. Use these KV v2 paths:
+Members of the GitHub `active` team can sign in to the
+[Vault UI](https://vault.platform.scg.sh) via OIDC and edit these KV v2 paths:
 
 | Instance | Path |
 | --- | --- |
@@ -131,11 +132,14 @@ OIDC login. Use these KV v2 paths:
 | Testing | `kv/applications/<application>/testing/<workload>` |
 | Preview override | `kv/applications/<application>/preview/<workload>` |
 
-A preview first reads the testing path, then overlays the shared preview path.
-The preview path is not pull-request-specific. A missing path is allowed and
-leaves the generated environment Secret absent. After a value changes, External
-Secrets refreshes the Kubernetes Secret and Reloader rolls the affected managed
-Deployment.
+Previews inherit testing values, then apply overrides shared by all pull
+requests for that workload. **Keep testing credentials safe for unreviewed
+preview code.** If no source path exists, the environment Secret is absent;
+validate required values at startup.
+
+[External Secrets](../external-secrets/README.md) polls every 15 seconds.
+When the generated Secret changes, [Reloader](../reloader/README.md) rolls the
+managed Deployment.
 
 Use portable environment-variable keys such as `DATABASE_URL`. Enter values
 through an approved secret-handling workflow; do not put plaintext values in Git,
@@ -151,10 +155,8 @@ respectively. Both use the dedicated role, not the namespace-wildcard managed
 application role. See [MySQL backup setup](../mysql/README.md#alumni-cloudflare-r2)
 before adding or rotating the R2 credentials.
 
-The bootstrap script records this policy and role for a new Vault. Because the
-initial root token has been revoked, changes to their live definitions require
-a platform operator to authenticate through OIDC and apply them as an explicit
-planned operation.
+On this deployment, [initialization](#initialization) does not update the live
+role or policy. A platform operator must apply reviewed changes through OIDC.
 
 ## Certificate DNS access
 
@@ -179,5 +181,5 @@ vault status
 This repository restores infrastructure, not Vault data, and does not contain
 Raft snapshots. The separate data user volume survives `k reset`, but erasing or
 losing that volume requires new Raft data and a replacement
-`vault-recovery.yaml`. Add a dedicated encrypted backup system and tested restore
-procedure before relying on the node-local volume as the only recovery copy.
+`vault-recovery.yaml`. Recovering existing data requires an independent encrypted
+backup and a tested restore procedure.

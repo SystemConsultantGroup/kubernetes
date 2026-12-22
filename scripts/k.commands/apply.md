@@ -1,6 +1,16 @@
 # apply
 
-Applies a generated Talos machine configuration to every node in `state.yaml`.
+Applies Talos machine configurations to every node in `state.yaml`.
+
+> [!CAUTION]
+> There is no confirmation prompt, dry run, or single-node option. Review node
+> addresses, disk selectors, patches, and versions before running.
+
+## Usage
+
+```bash
+k apply
+```
 
 ## Behavior
 
@@ -9,17 +19,13 @@ node's control-plane configuration, applies the node and shared patches, and
 validates every result in strict metal mode. It does not modify a node unless
 all configurations pass local validation.
 
-A configured node uses the authenticated Talos connection. A node uses
-`--insecure` only when its unauthenticated machine-status endpoint confirms that
-it is in maintenance mode. Any other authentication failure stops the command.
-The command has no confirmation prompt or dry-run mode and always targets every
-declared node.
+For each node, the command tries authenticated Talos access first. If that
+fails, it uses `--insecure` only if the unauthenticated `machinestatus` query
+succeeds. This fallback is for nodes in maintenance mode.
 
-## Usage
-
-```bash
-k apply
-```
+A failed connection or apply stops the run without rolling back earlier nodes.
+Check which nodes changed before retrying. Temporary decrypted and generated
+files are removed on exit.
 
 ## Prerequisites
 
@@ -27,7 +33,5 @@ k apply
 - `state.yaml` defines the cluster, versions, endpoint, and nodes.
 - `secrets/talos.yaml` is decryptable with the local age key.
 - `patches/<node>.yaml`, `patches/worker.yaml`, and `patches/cilium.yaml` exist.
-
-Review node addresses, disk selectors, and the intended version changes before
-running this live operation.
-Temporary decrypted and generated files are removed when the command exits.
+- All nodes are reachable. For configured nodes, prepare the repository
+  `talosconfig` with `k ensure talosconfig` first.

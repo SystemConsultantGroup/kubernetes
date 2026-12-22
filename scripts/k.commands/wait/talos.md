@@ -1,18 +1,17 @@
 # talos
 
-Waits for direct Talos API access to every node in `state.yaml`, then checks cluster health against the complete declared control-plane set.
+Checks direct Talos API access on every node, then cluster health.
 
 ## Behavior
 
-The command first connects directly to every declared node instead of relying
-on cluster discovery through the main endpoint. It waits up to 10 minutes for
-each Talos API, then passes every declared address to one `talosctl health`
-check as an explicit control-plane node. This prevents an absent joining node
-from being silently omitted by discovery.
+1. The command contacts each node in `state.yaml` directly. All nodes share
+   one 10-minute deadline for API retries, not 10 minutes per node.
+1. It then runs a separate `talosctl health` check through the main node,
+   passing all declared control-plane addresses so discovery cannot omit a
+   joining node.
 
-The command labels health errors emitted while services are starting as
-expected transient output. It returns non-zero when a direct API does not become
-ready or the cluster health check fails.
+Health errors can be transient while services start. Check the final exit
+status before treating the cluster as ready.
 
 ## Usage
 

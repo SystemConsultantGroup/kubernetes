@@ -1,29 +1,23 @@
 # Argo CD
 
-This Application owns the Argo CD chart, its repository values, namespace
-metadata, and public route at `https://argocd.platform.scg.sh`.
+For an upgrade, change `argocd.version` in [cluster state](../../../state.yaml)
+and the chart revision in [the Application](application.yaml) together. Review
+[shared Helm values](../../values.yaml) and merge through Git. Do not rerun the
+installer for an ordinary upgrade.
 
 ## Bootstrap and ownership
 
-`k install argocd` renders and applies the same pinned chart and values before
-creating the root Application. Once the root reconciles, this Application
-assumes ongoing ownership with pruning and self-healing. Update
-`argocd.version`, this Application revision, and chart values through Git rather
-than rerunning the bootstrap command for an ordinary upgrade.
+[Bootstrap](../../README.md#bootstrap) installs the same pinned chart and values
+before creating the root Application. This wave 3 Application then manages the
+chart, namespace metadata, and public route with pruning and self-healing.
 
 ## Routing
 
-The `argocd` HTTPRoute attaches to the public Gateway's `platform-https`
-listener and forwards to `argocd-server` on Service port 80. TLS terminates at
-the Gateway with the shared `*.platform.scg.sh` certificate.
+`https://argocd.platform.scg.sh` uses the public Gateway's `platform-https`
+listener. The Gateway terminates TLS with `*.platform.scg.sh` and forwards UI
+and API traffic to `argocd-server` on port 80. The chart routes
+`/applicationset-webhook` to a separate controller.
 
-Argo CD's Helm values create the separate ApplicationSet webhook route for
-`/applicationset-webhook`. The main API webhook remains available at
-`/api/webhook`. Both GitHub webhooks use the same encrypted Secret but notify
-different controllers.
-
-## Reconciliation
-
-The platform Application runs at sync wave 3, after the Gateway and wildcard
-certificate Applications have started reconciliation. Change the hostname,
-parent listener, Helm domain, and GitHub webhook configuration together.
+If the hostname changes, update the listener, HTTPRoute, Helm domain, OAuth
+callbacks, and [both GitHub webhooks](../../README.md#access-and-refresh)
+together. Review the Dex issuer used by Vault and Grafana as well.

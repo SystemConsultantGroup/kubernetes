@@ -1,52 +1,47 @@
 # cert-manager
 
-This component installs cert-manager and the certificates used by the public
-Gateway. It uses the chart version pinned in [`../../../state.yaml`](../../../state.yaml)
-and enables both CRD installation and Gateway API support.
+Managed production domains get a Certificate per hostname from the application
+chart unless marked `external: true`. The default issuer is `zerossl-cloudflare`.
+For alumni domains, [prepare Bindizr access](#alumni-dns-01-through-bindizr)
+before requesting a certificate.
 
 ## Issuance
 
-The `zerossl-cloudflare` ClusterIssuer completes ZeroSSL ACME DNS-01 challenges
-through Cloudflare. `k install argocd` creates these required Secrets before the
-Application reconciles:
-
-- `cert-manager/cloudflare-api-token`;
-- `cert-manager/zerossl-eab`.
-
-The manifests issue two Secrets in `gateway-system`:
+`k install argocd` creates `cert-manager/cloudflare-api-token` and
+`cert-manager/zerossl-eab` before reconciliation. `zerossl-cloudflare` uses
+these for DNS-01 and ZeroSSL account registration. The public Gateway uses
+two wildcard TLS Secrets in `gateway-system`:
 
 | Secret | Names covered |
 | --- | --- |
 | `platform-wildcard-tls` | `*.platform.scg.sh` |
 | `application-wildcards-tls` | `*.testing.scg.sh`, `*.preview.scg.sh` |
 
-Managed production domains receive separate Certificates from the application
-chart unless they are marked external.
-
 ## Alumni DNS-01 through Bindizr
 
-`zerossl-bindizr` is a separate ClusterIssuer for exactly these names:
+[Alumni workloads](../../../applications/alumni/meta.yaml) select
+`http.certificateIssuer: zerossl-bindizr` for the three exact hostnames in the
+[issuer selector](manifests/bindizr-issuer.yaml). This issuer cannot generate
+an account key: it needs `zerossl-cloudflare-account` from the Cloudflare issuer.
 
-- `test.alumni.scg.skku.ac.kr`;
-- `admin.test.alumni.scg.skku.ac.kr`;
-- `api.test.alumni.scg.skku.ac.kr`.
+cert-manager sends updates over TCP to the [Bindizr](../bindizr/README.md)
+primary at `bindizr-dns.bindizr.svc.cluster.local:53`, not the public BIND
+secondaries. Zone discovery and propagation checks use public DNS. Verify
+delegation and replication to the authoritative secondaries before validation.
+Unlike certbot, cert-manager needs no `zone:transfer` grant.
 
-It reuses the existing ZeroSSL account Secret `zerossl-cloudflare-account` with
-account-key generation disabled. The existing Cloudflare issuer and wildcard
-certificates are unchanged. Alumni workloads select it with
-`http.certificateIssuer: zerossl-bindizr`.
+### Authorize DNS updates
 
-DNS updates use TCP to `bindizr-dns.bindizr.svc.cluster.local:53`, the primary's
-internal Service. The public BIND secondaries on port 53 do not accept updates.
-Public DNS delegation and replication to the authoritative secondaries must
-work before the CA can validate TXT records. cert-manager performs DNS zone
-discovery and propagation checks through public DNS; the key does not need
-`zone:transfer` access to the hidden primary.
+For a new hostname, update the issuer selector and the
+[repository checks](../../../scripts/checks/repository.sh). Grant only its exact
+TXT name before requesting a certificate. Confirm `scg.skku.ac.kr` is the
+authoritative zone with no intervening delegation. Patterns are relative to
+that zone, not wildcards.
 
-### Before merging
-
-A Bindizr administrator must create a dedicated role and TSIG key. Run these
-once against the intended cluster; inspect existing names before retrying:
+For initial setup, a Bindizr administrator creates the dedicated role and key
+once. Verify the cluster and check for existing names before running or retrying.
+The final command reveals the secret: transfer it directly to the Vault UI,
+never Git, a PR, or chat.
 
 ```bash
 kubectl --context admin@scg exec -n bindizr deploy/bindizr -- \
@@ -62,23 +57,19 @@ kubectl --context admin@scg exec -n bindizr deploy/bindizr -- \
   bindizr tsig-key create alumni-acme --role alumni-acme --algorithm hmac-sha256
 ```
 
-Patterns are exact record names relative to `scg.skku.ac.kr`, not wildcard
-grants. Confirm the zone is not separately delegated below this level. The last
-command displays a generated secret: transfer it directly to the Vault UI, not
-Git, a PR, or chat. Do not use the example's zone-wide certbot transfer grant.
+Store the generated base64 value unchanged as `TSIG_SECRET` at
+`kv/platform/cert-manager/bindizr`. Do not decode or re-encode it; External
+Secrets handles Kubernetes Secret encoding. The key name (`alumni-acme`) and
+algorithm (HMAC-SHA256) must match the issuer. Do not grant zone transfers.
 
-In Vault's `kv` engine, create `platform/cert-manager/bindizr` with key
-`TSIG_SECRET`. Paste the generated base64 TSIG secret as the value exactly as
-provided. Do not decode or base64-encode it again; External Secrets handles the
-Kubernetes Secret encoding. The TSIG key name must be `alumni-acme`, and its
-algorithm must be HMAC-SHA256 as declared in the issuer.
-
-A Vault platform administrator must also apply the committed policy and role.
-From this repository with Vault CLI available, authenticate through OIDC:
+On a fresh Vault, `k initialize vault` configures the policy and role. On the
+existing Vault, the initial root token has been revoked: rerunning bootstrap
+cannot reconcile them. A Vault platform administrator must verify them and
+apply any required changes from the repository root using the Vault CLI and OIDC:
 
 ```bash
 export VAULT_ADDR=https://vault.platform.scg.sh
-vault login -method=oidc role=github
+vault login -no-print -method=oidc role=github
 vault policy write cert-manager-dns argocd/platform/vault/policies/cert-manager-dns.hcl
 vault write auth/kubernetes/role/cert-manager-dns \
   bound_service_account_names=cert-manager-dns-vault-auth \
@@ -87,23 +78,17 @@ vault write auth/kubernetes/role/cert-manager-dns \
   token_no_default_policy=true token_ttl=1h token_max_ttl=8h
 ```
 
-The initial root token has been revoked, so rerunning `k initialize vault` is
-not a substitute for this explicit role/policy operation. The bootstrap script
-includes the same setup for future fresh installations.
-
 ### Secret delivery and verification
 
-The `cert-manager-dns` SecretStore authenticates with only the
-`cert-manager/cert-manager-dns-vault-auth` ServiceAccount. Its Vault policy can
-read only `kv/data/platform/cert-manager/bindizr`. The ExternalSecret creates
-`cert-manager/bindizr-rfc2136` with key `tsig-secret` and refreshes every minute.
-Neither the application workloads nor their namespace-wildcard Vault role can
-read this platform path.
+The `cert-manager-dns` SecretStore uses only ServiceAccount
+`cert-manager/cert-manager-dns-vault-auth`. Its Vault policy limits KV reads
+to `kv/data/platform/cert-manager/bindizr`, outside the managed application
+role's access. The ExternalSecret refreshes key `tsig-secret` in
+`cert-manager/bindizr-rfc2136` every minute.
 
-Merge after the key and Vault access are prepared. Argo CD reconciles the
-SecretStore, ExternalSecret, issuer, and alumni Certificate issuer references;
-no application image rebuild or DB operation is needed. Existing certificates
-and TLS Secret names stay the same. Do not delete TLS Secrets to trigger renewal.
+Prepare the key and Vault access before merging issuer changes. Changing only
+`http.certificateIssuer` preserves Certificate and TLS Secret names. Do not
+delete TLS Secrets to trigger renewal. After Argo CD reconciles, check:
 
 ```bash
 kubectl --context admin@scg get secretstore,externalsecret -n cert-manager
@@ -116,13 +101,15 @@ Expect the ExternalSecret and certificates to become Ready, challenges to
 complete, and the Application to become Healthy. If updates are refused, verify
 the exact relative-name grants, algorithm, key name, and primary endpoint. If
 records are presented but checks stay pending, inspect public NS delegation and
-secondary replication. Adding a hostname later requires updating the issuer's
-selector and granting that exact TXT name before requesting a certificate.
+secondary replication.
 
 ## Changes and diagnosis
 
-Keep the chart pin synchronized with `cert-manager.version` in `state.yaml`.
-Changing the issuer, ACME account, DNS provider, or wildcard names is a
-platform-wide certificate migration. Verify the issuer before diagnosing a
-Certificate, then its CertificateRequest, Order, and Challenge resources.
-Never place the EAB HMAC key or Cloudflare token in these manifests or values.
+Keep the chart pin synchronized with `cert-manager.version` in
+[`state.yaml`](../../../state.yaml) and preserve CRD installation and Gateway
+API support. Treat changes to the shared issuer, ACME account, DNS provider,
+or wildcard names as a platform-wide certificate migration. Never put the EAB
+HMAC key or Cloudflare token in manifests or values.
+
+For failed issuance, check the issuer first, then the Certificate,
+CertificateRequest, Order, and Challenge in sequence.

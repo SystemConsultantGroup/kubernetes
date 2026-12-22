@@ -4,15 +4,15 @@ Opens a named encrypted secret with SOPS.
 
 ## Behavior
 
-The argument selects `secrets/<secret>.yaml`.
-Names may contain lowercase letters, digits, `.`, `_`, and `-`; they cannot
-start with `.` or be `state`.
-Before SOPS opens the file, the command regenerates `.sops.yaml` from
-`secrets/state.yaml`.
+Pass the name only, without `secrets/` or `.yaml`. Use a lowercase letter or
+digit first, then lowercase letters, digits, `.`, `_`, or `-`. The public
+recipient map `state` is not editable here.
 
-With no argument or the wrong number of arguments, it lists available secret
-names and exits with a usage error.
-It does not accept flags or extra arguments.
+Before opening `secrets/<secret>.yaml` in SOPS, the command regenerates
+`.sops.yaml` from `secrets/state.yaml` and the top-level secret filenames.
+
+Omit the name to list available secrets. Any argument count other than one
+prints that list and exits with a usage error.
 
 ## Usage
 

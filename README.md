@@ -1,102 +1,46 @@
 # SCG Kubernetes
 
-This repository is the desired state for the single `scg` Kubernetes cluster.
-It defines application deployments and the Talos, Cilium, and Argo CD platform.
-Argo CD follows `main` with pruning and self-healing enabled, so merging a
-change under [`applications/`](applications/README.md) or
-[`argocd/`](argocd/README.md) can change
-the live cluster.
+This repository defines the `scg` cluster. Argo CD follows `main` with pruning
+and self-healing enabled. **Merging a change under `applications/` or `argocd/`
+can deploy or delete live resources.** Change managed resources in Git, not
+directly in the cluster.
 
 ## Application owners
 
-Work in [`applications/`](applications/README.md) and submit a pull request.
-Use exactly one layout per application:
+Start with the [application guide](applications/README.md). Choose one layout
+per application and submit a pull request. You don't need cluster credentials
+or the platform-only `k` command.
 
-- A managed application has `meta.yaml` and immutable files under `instances/`.
-- A custom application has a root `kustomization.yaml`.
+- **Managed:** put runtime settings in `meta.yaml` and pin source commits and
+  image digests under `instances/`. See the [example](applications/example/README.md)
+  and [delivery workflows](.github/workflows/README.md).
+- **Custom:** use `kustomization.yaml` instead. Target only your application's
+  namespace.
 
-Do not mix the layouts or commit credentials. Start with the
-[`applications/` guide](applications/README.md) for the file formats, examples, preview
-behavior, and review checklist. Application developers do not need cluster
-credentials or access to the platform-only `k` command.
+Never commit plaintext credentials.
 
 ## Platform operators
 
-Platform operators need Nix with flakes enabled.
-If Nix is not already available, the Determinate installer is the easiest way to
-set up a compatible configuration:
-
-```bash
-curl -fsSL https://install.determinate.systems/nix | sh -s -- install
-```
-
-If Nix is already installed, enable flakes before entering the development
-shell.
-Then enter the supported environment and inspect the task-specific help before
-running an operation:
+Use Nix with flakes enabled. From the repository root, enter the development
+shell and run the local checks before opening a pull request:
 
 ```bash
 nix develop
-k --help
-k <command> --help
-```
-
-For an ordinary repository change, run the local checks rather than using the
-live cluster as validation:
-
-```bash
 nix fmt -- --ci .
 nix flake check
 ```
 
-The shell provides the supported tooling and points `TALOSCONFIG` and
-`KUBECONFIG` at ignored files in the repository root.
-Create a local age key and print its recipient:
-
-```bash
-k secrets recipients me
-```
-
-Ask an existing operator to add that recipient before checking encrypted
-secrets:
-
-```bash
-k secrets check
-```
-
-For routine desired-state work, edit the repository, run local checks, and open
-a pull request. Do not run an install or apply command merely because a manifest
-changed; Argo CD reconciles merged desired state automatically.
-
-The following commands can change the cluster:
-
-```text
-k install
-k initialize vault
-k apply
-k upgrade <talos|kubernetes>
-k reset [--yes] [node]
-```
+| Task | Start here |
+| --- | --- |
+| Get operator access | [Encrypted secrets and age recipients](secrets/README.md) |
+| Bootstrap, upgrade, or recover the cluster | [Operator commands](scripts/README.md) and `k --help` |
+| Review nodes, disks, and version pins | [Cluster state](state.yaml) and [Talos patches](patches/README.md) |
+| Change GitOps or troubleshoot a service | [Argo CD](argocd/README.md) and [platform components](argocd/platform/README.md) |
+| Maintain Vault auto-unseal | [Cloudflare Workers](workers/README.md), deployed separately from Argo CD |
 
 > [!CAUTION]
-> Review [`state.yaml`](state.yaml), node addresses, and disk selectors in
-> [`patches/`](patches/README.md) before an operation. `k reset` wipes the selected
-> node's Talos `STATE` and `EPHEMERAL` partitions.
+> Don't use live operations to validate a change. `k apply` reconfigures every
+> declared node. `k reset` wipes the selected node's Talos `STATE` and `EPHEMERAL`
+> partitions. Review the target, disk selectors, and command help first.
 
-Change Argo CD-managed resources in Git, not with direct cluster edits.
-
-## Repository map
-
-- [`applications/`](applications/README.md) contains application metadata,
-  digest-pinned instance lock files, and custom Kustomizations.
-- [`argocd/`](argocd/README.md) contains the GitOps root, ApplicationSets,
-  platform components, projects, and the shared application chart.
-- [`patches/`](patches/README.md) contains shared and node-specific Talos patches.
-- [`scripts/`](scripts/README.md) provides the `k` operator command and its help.
-- [`secrets/`](secrets/README.md) contains the public recipient registry and
-  encrypted cluster configuration.
-- [`state.yaml`](state.yaml) is authoritative for cluster topology and versions;
-  repository checks verify repeated manifest pins.
-- [`workers/`](workers/README.md) contains Cloudflare Workers deployed outside Argo CD.
-- [`working/`](working/) contains temporary investigations, not durable
-  component contracts.
+[Working notes](working/) record past investigations, not current procedures.

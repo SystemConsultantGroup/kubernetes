@@ -1,18 +1,19 @@
 # Envoy Gateway
 
-This Application installs the pinned Envoy Gateway controller and its
-Envoy Gateway-specific CRDs. The upstream Gateway API CRDs remain owned by the
-separate [`gateway-api`](../gateway-api/) Application.
+When upgrading, match the Helm chart and Envoy-specific CRD revisions in
+[`application.yaml`](application.yaml) and the controller image in
+[`values.yaml`](values.yaml) to `envoy-gateway.version` in `state.yaml`.
+The separate [`gateway-api`](../gateway-api/) Application owns the upstream
+Gateway API CRDs.
 
 Envoy Gateway owns the `envoy-gateway` GatewayClass. The public
 [`gateway-system/public`](../gateway/) Gateway uses that class and delegates
 application listeners through Gateway API `ListenerSet` resources.
 
-Cilium remains installed as the cluster CNI, kube-proxy replacement, and
-network-policy engine. Disabling `gatewayAPI` in the Cilium values disables only
-Cilium's Gateway API controller; it does not remove Cilium networking.
+Cilium provides the CNI, kube-proxy replacement, and network policy. Keep its
+Gateway API controller and Envoy DaemonSet disabled to avoid competing for the
+public listeners.
 
-The public Envoy data plane is configured by the platform Gateway's
-`EnvoyProxy` resource. Keep its exposure, node placement, source-IP behavior,
-and Wasm cache settings aligned with the cluster's bare-metal networking before
-changing the public endpoint.
+Before changing the public endpoint, review the Gateway's `EnvoyProxy` for
+node placement, listener exposure and source-IP behavior. Preserve the
+[Wasm fetch compatibility patch](../gateway/README.md#wasm-fetch-compatibility).

@@ -1,38 +1,30 @@
 # Individual obinox Discord bot
 
-Custom Kustomize deployment of Xpenchan in `individual-obinox-discord-bot`.
-Argo CD creates the namespace and its platform labels. `bot.yaml` defines the
-Deployment and PVC; `vault.yaml` connects the bot to Vault.
+Argo CD deploys Xpenchan into `individual-obinox-discord-bot` on merge to
+`main`. For ordinary updates, [one replica with `Recreate`](bot.yaml)
+prevents overlapping Pods. It does not stop a bot in another namespace.
 
 ## Before merging
 
-Merging to `main` triggers automatic deployment. On the Vault `kv` mount, set
-`CLIENT_ID`, `DISCORD_TOKEN`, and `GUILD_ID` as strings at:
-
-```text
-applications/individual-obinox-discord-bot/production/bot
-```
-
-The bot requires the generated Secret to start. Keep credentials out of Git and
-rotate any previously exposed token.
-
-Configuration persists at `/data/config.json` on a 1 GiB `local-data` PVC.
-Storage is node-local and not replicated; keep an external backup. Changing
-namespaces does not migrate existing data. If retaining settings, coordinate a
-staged cutover before merging: stop the old bot, restore its final configuration
-to the new volume with UID/GID 1000 write access, then start the new bot.
-One replica with `Recreate` prevents overlapping Pods during ordinary updates.
+- In Vault, set `CLIENT_ID`, `DISCORD_TOKEN` and `GUILD_ID` as strings at
+  `kv/applications/individual-obinox-discord-bot/production/bot`. The bot needs
+  the [generated Secret](vault.yaml) to start. Keep credentials out of Git and
+  rotate any previously exposed token.
+- Back up `/data/config.json` externally. The `1Gi` `local-data` volume is
+  node-local and unreplicated. Changing namespaces does not migrate data.
+- **If retaining settings across a cutover**, coordinate startup before merging:
+  stop the old bot, restore its final configuration to the new volume with
+  UID/GID 1000 write access, then start the new bot.
 
 ## Validation and updates
 
-From the repository root:
+- **Image:** update the digest in [kustomization.yaml](kustomization.yaml)
+  by pull request. Source CI targets `xpenchan-config`, not this repository.
+- **Vault:** External Secrets polls every 15 seconds, but a running container
+  keeps its old environment. Request a restart through a reviewed Pod-template
+  change in Git.
+- **Platform review:** render locally from the repository root:
 
 ```sh
 kubectl kustomize applications/individual-obinox-discord-bot
 ```
-
-Follow `AGENTS.md` for repository checks. Update the image digest in
-`kustomization.yaml` through Git; existing source CI still updates the old
-`xpenchan-config` repository. Vault changes sync every 15 seconds, but running
-containers need a new Pod to receive updated environment values. Use a reviewed
-Pod-template change in Git when a restart is needed.

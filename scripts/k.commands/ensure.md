@@ -1,24 +1,23 @@
 # ensure
 
-Ensures that local Talos and Kubernetes credentials are current and usable.
+Checks and refreshes local Talos and Kubernetes credentials.
 
 ## Usage
 
-```bash
-k ensure
-k ensure <command>
+```text
+k ensure [command]
 ```
 
-Running `k ensure` with no subcommand ensures `talosconfig` first and then
-`kubeconfig`. The kubeconfig step requires an available Kubernetes cluster, so
-use the individual commands at the appropriate points during initial bootstrap.
+With no subcommand, `k ensure` runs both steps in order. During bootstrap,
+run `k ensure talosconfig` first and wait for the Kubernetes API before
+running `k ensure kubeconfig`.
 
 ## Subcommands
 
-- `talosconfig` compares the local configuration with `state.yaml` and encrypted
-  Talos secrets, replacing it only when missing or stale.
-- `kubeconfig` retains a kubeconfig that can reach the Kubernetes API and
-  retrieves a replacement through Talos otherwise.
+- `talosconfig` generates credentials locally from `state.yaml` and
+  `secrets/talos.yaml`. The local age key must decrypt that file.
+- `kubeconfig` keeps credentials that can `get namespaces` through the
+  Kubernetes API. Otherwise it requests a replacement from the main Talos node.
 
 Both files are written at the repository root with mode `600` and ignored by
 Git. These commands do not change cluster resources.

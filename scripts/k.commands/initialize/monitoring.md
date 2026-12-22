@@ -1,7 +1,10 @@
 # monitoring
 
-Materializes Grafana's dedicated Dex client and stable chart administrator
-secrets for an existing cluster.
+Creates or updates Grafana's Dex client and administrator Secrets.
+
+This changes the live cluster without prompting. On an existing cluster, run
+it from the reviewed revision before Argo CD first reconciles the Dex client
+and Grafana resources. A fresh `k install argocd` already does this.
 
 ## Usage
 
@@ -9,9 +12,10 @@ secrets for an existing cluster.
 k initialize monitoring
 ```
 
-The command reads `GRAFANA_OIDC_CLIENT_SECRET` and `GRAFANA_ADMIN_PASSWORD`
-from encrypted `secrets/bootstrap.yaml`, creates the `argocd` and `monitoring`
-namespaces when needed, and writes:
+## Behavior
+
+The command creates the `argocd` and `monitoring` namespaces if needed and
+writes three Secrets from encrypted `secrets/bootstrap.yaml`:
 
 - the OIDC value to `argocd/argocd-grafana-oidc`, used by Argo CD's bundled
   Dex;
@@ -19,15 +23,10 @@ namespaces when needed, and writes:
 - the administrator value to `monitoring/grafana-admin`, preventing Helm from
   generating a different password on every render.
 
-The value moves only through standard input and is never written to command
-arguments or plaintext files. Running the command again reconciles both Secrets.
-Rotation also requires a separately authorized restart of the Argo CD Dex and
-Grafana Deployments; this command does not restart workloads.
-
-This is a live operation with no confirmation prompt. For the initial monitoring
-rollout, run it from the reviewed revision before Argo CD reconciles the Dex
-client and Grafana resources. Ordinary monitoring configuration changes do not
-require rerunning it.
+The values reach `kubectl` through standard input, not arguments or plaintext
+files. Rerunning updates all three Secrets, not the workloads. For OIDC
+rotation, arrange a separately authorized restart of both the Argo CD Dex and
+Grafana Deployments. Ordinary monitoring changes do not require a rerun.
 
 ## Prerequisites
 

@@ -4,11 +4,11 @@ Upgrades Talos on every declared node to `talos.version` in `state.yaml`.
 
 ## Behavior
 
-The command checks each node and skips nodes already at the target.
-If any node needs an upgrade, it prompts once, unless `--yes` is supplied, then
-upgrades the remaining nodes one at a time in `state.yaml` order with the pinned
-installer image and `--wait`.
-It finishes with `k wait talos`.
+The command checks all node versions first. If every node is current, it
+exits without changes. Otherwise it asks once for confirmation unless `--yes`
+is set. It upgrades only mismatched nodes, one at a time in `state.yaml`
+order, using the pinned installer image and `--wait`. It then runs
+`k wait talos`.
 
 ## Usage
 
@@ -22,7 +22,9 @@ k upgrade talos [--yes]
 - `state.yaml` contains the target Talos version and schematic.
 - The target installer image is available.
 
-The installer image has the form
-`factory.talos.dev/installer/<schematic>:<version>`.
-Nodes may reboot during the upgrade; do not interrupt the one-at-a-time
-sequence.
+Keep `talos.version` free of a `v` prefix. The command adds it to the image
+tag: `factory.talos.dev/installer/<schematic>:v<version>`.
+
+Nodes may reboot. Do not interrupt the sequence. If it fails, check node
+health and versions before retrying. If all versions already match, use
+`k wait talos` to repeat just the health check.
