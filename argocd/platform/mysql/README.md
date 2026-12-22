@@ -73,9 +73,14 @@ and collect binary logs every 60 seconds for point-in-time recovery (PITR).
 A ready database does not imply working backups. MinIO is unavailable; do not
 count historical backup records as recoverable without checking the objects.
 
+New backup Jobs retry up to three times. Finished backup and restore Jobs and
+all their pods expire after 24 hours, including failed attempts. Inspect Job
+logs within that window. This TTL does not remove backup records or objects
+and does not apply retroactively to existing Jobs.
+
 ### Alumni: Cloudflare R2
 
-**Before merging the switch to `r2`**, prepare the credential source. Argo CD
+Prepare the bucket and credentials before deploying `alumni`. Argo CD
 reconciles `main` automatically.
 
 1. Use the private `pxc-alumni` bucket in the Cloudflare account from
@@ -89,17 +94,29 @@ reconciles `main` automatically.
    properties. External Secrets maps only the R2 pair into `mysql-alumni-r2`
    in the `mysql` namespace.
 
-After sync, check that `mysql-alumni-r2` is Ready and the binlog collector is
-healthy. Request a fresh full backup using storage `r2` rather than waiting for
-03:00. The new recovery window cannot bridge gaps in the old MinIO history.
-Verify the full backup and the next scheduled backup reach `Succeeded`,
-`status.latestRestorableTime` advances, and no `BinlogGapDetected` condition
-is reported. Prove both a full restore and a timestamp restore into a disposable
-cluster before relying on R2. Verify that the timestamp restore includes an
-earlier marker and excludes a later one.
+After a storage change, check that `mysql-alumni-r2` is Ready, request a fresh
+full backup on `r2`, and verify it and the next scheduled backup reach
+`Succeeded`. The new recovery window cannot bridge gaps in MinIO history.
 
-Keep Operator-side remote deletion disabled. R2 does not inherit MinIO's
-versioning or retention settings. Before enabling lifecycle expiry, verify
+**Check PITR on the newest successful R2 backup**, not a historical record.
+The Operator resets the collector timeline after a full backup. Until it uploads
+another nonempty binlog, `status.latestRestorableTime` can be absent. Compare
+`pxc_binlog_collector_last_processing_timestamp` with
+`pxc_binlog_collector_last_upload_timestamp` on the `alumni-pitr` Service's
+`/metrics` endpoint. After writes, confirm the recovery timestamp advances and
+there is no `BinlogGapDetected` condition. Before relying on recovery, prove a
+full restore and a timestamp restore on a disposable cluster. The latter must
+include an earlier marker and exclude a later one.
+
+The `daily-r2` schedule retains the latest 30 successful **records**, not 30
+days of objects. Failed and on-demand records are outside this count. Keep
+this schedule name distinct from `daily-full`: the Operator groups records by
+schedule name, not storage. Older records can carry a `percona.com/delete-backup`
+finalizer that deletes remote data, even if a newer schedule disables deletion.
+Do not delete those records as part of Job cleanup.
+
+New `daily-r2` records disable remote deletion. R2 objects, including binlogs,
+remain until separately expired. Before enabling lifecycle expiry, verify
 that the oldest required full backup and all subsequent binlogs survive.
 Do not apply a blanket [bucket lock](https://developers.cloudflare.com/r2/buckets/bucket-locks/)
 to keys the collector needs to overwrite.

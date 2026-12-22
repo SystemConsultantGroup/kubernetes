@@ -52,6 +52,26 @@ Webhook delivery uses `application/json` and the encrypted
 - [`kustomization.yaml`](kustomization.yaml) assembles the root resources.
 - [`root-application.yaml`](root-application.yaml) is applied during bootstrap.
 
+## Scheduling priority
+
+The root installs [non-preempting PriorityClasses](priority-classes.yaml) in
+wave 0, before the ApplicationSets. None is a global default. They order
+pending pods without reserving cores or evicting running pods to make room.
+A non-preempting pod can still be preempted by another class.
+
+| Priority | Intended use |
+| ---: | --- |
+| 100000 | `scg-critical` for critical data and identity services |
+| 50000 | `scg-infrastructure` for shared platform services |
+| 0 | Production and other unclassified workloads (Kubernetes default) |
+| -1000 | `scg-testing` for managed testing instances |
+| -2000 | `scg-preview` for managed previews |
+
+The two higher classes are opt-in. Assigning a class changes a pod template
+and can cause a rollout. Keep PXC, Vault and other stateful workloads at their
+current priority until a supervised change is safe. Review custom applications
+for explicit priority settings; the higher classes are for platform use only.
+
 ## Change guidance
 
 Application owners should normally edit

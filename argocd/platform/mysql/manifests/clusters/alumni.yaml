@@ -80,6 +80,8 @@ spec:
     image: percona/pmm-client:3.8.0@sha256:9b497528b4c0d454911f37bbe7bea65dc2d7198f4bd8e63fc4fd828ed0d2647f
     serverHost: monitoring-service
   backup:
+    ttlSecondsAfterFinished: 86400
+    backoffLimit: 3
     image: percona/percona-xtrabackup:8.4.0-5.1@sha256:1c7e20fac192f70de2233e471a9243ba9a65399e9667cf954f5fc5afba1b9aa4
     storages:
       r2:
@@ -91,9 +93,13 @@ spec:
           forcePathStyle: true
           region: auto
     schedule:
-      - name: daily-full
+      - name: daily-r2
         schedule: "0 3 * * *"
         storageName: r2
+        retention:
+          type: count
+          count: 30
+          deleteFromStorage: false
     pitr:
       enabled: true
       storageName: r2
