@@ -187,11 +187,11 @@ it into the request. There is no default CPU limit. Testing and preview add a
 `1Gi` default memory limit. Set an explicit memory limit at least as large as
 the request if requesting more than `1Gi` in those environments.
 
-| Instance | Priority | Active pods | CPU requests | Memory requests | Memory limits |
-| --- | --- | ---: | ---: | ---: | ---: |
-| Production | Default (0) | No quota | No quota | No quota | No quota or default limit |
-| Testing | `scg-testing` | 16 | 4 | `8Gi` | `16Gi` |
-| Preview | `scg-preview` | 4 | 2 | `4Gi` | `8Gi` |
+| Instance | Priority | CPU requests | Memory requests | Memory limits |
+| --- | --- | ---: | ---: | ---: |
+| Production | Default (0) | No quota | No quota | No quota or default limit |
+| Testing | `scg-testing` | 4 | `8Gi` | `16Gi` |
+| Preview | `scg-preview` | 2 | `4Gi` | `8Gi` |
 
 Quotas are totals **per namespace**, not per workload or across previews.
 Allow room for old and new pods during rolling updates. A pod that exceeds a
