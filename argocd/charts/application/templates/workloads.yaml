@@ -40,6 +40,7 @@ metadata:
     {{- end }}
 spec:
   replicas: {{ ternary 1 ($workload.replicas | default 1) (eq $instanceType "preview") }}
+  revisionHistoryLimit: {{ index (dict "production" 3 "testing" 1 "preview" 0) $instanceType }}
   {{- with $workload.deploymentStrategy }}
   strategy:
     type: {{ . | quote }}

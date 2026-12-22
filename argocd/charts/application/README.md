@@ -149,6 +149,13 @@ starting replacement Pods during a rollout. This introduces deployment downtime;
 it does not replace database migration locking or enforce a single replica.
 Other workloads retain the default rolling-update behavior when the field is omitted.
 
+## Rollout history
+
+After a successful rollout, each managed Deployment retains up to three old
+ReplicaSets in production, one in testing, and none in previews. The active
+ReplicaSet does not count toward this limit. To roll back, revert the relevant
+change in Git so Argo CD reconciles the previous configuration.
+
 ## `resources`
 
 Set `resources` in `meta.yaml` to size a workload for all its instances.
