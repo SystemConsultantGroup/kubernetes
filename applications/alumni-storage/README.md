@@ -50,5 +50,5 @@ Store `MINIO_ENDPOINT` (the reachable S3 API URL), `MINIO_ACCESS_KEY`, and
 Coordinate version retention, capacity, and independent backups with the MinIO
 operator. Creating a new bucket does not migrate existing production uploads.
 
-Application onboarding and the deferred DB credential gate are documented in
-[the onboarding guide](../../onboarding/alumni/README.md).
+See [Backend credentials](../alumni/README.md#backend-credentials) for the
+application's database, Redis, and upload settings.

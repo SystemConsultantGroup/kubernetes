@@ -300,22 +300,17 @@ validate_render() {
 }
 
 # Exercise multiple Vault-backed workloads; separators must survive whitespace trimming.
+alumni_private_metadata="$TEMPORARY_DIRECTORY/alumni-private-meta.yaml"
+yq 'del(.[].http.domain, .[].http.certificateIssuer)' applications/alumni/meta.yaml >"$alumni_private_metadata"
 alumni_args=(
-  --values onboarding/alumni/meta.yaml
+  --values applications/alumni/instances/production.yaml
   --set-string _context.application=alumni
   --set-string _context.instance.type=production
   --set _context.secrets.enabled=true
   --set-string _context.secrets.server=https://vault.platform.scg.sh
 )
-for workload in user admin be; do
-  alumni_args+=(
-    --set-string "$workload.source.repository=$(yq -r '.fe.source.repository' applications/example/instances/production.yaml)"
-    --set-string "$workload.source.revision=$(yq -r '.fe.source.revision' applications/example/instances/production.yaml)"
-    --set-string "$workload.image=$(yq -r '.fe.image' applications/example/instances/production.yaml)"
-  )
-done
-alumni_render="$TEMPORARY_DIRECTORY/alumni-onboarding.yaml"
-validate_render "$alumni_render" alumni-production "${alumni_args[@]}"
+alumni_render="$TEMPORARY_DIRECTORY/alumni-private.yaml"
+validate_render "$alumni_render" alumni-production --values "$alumni_private_metadata" "${alumni_args[@]}"
 [[ $(yq eval-all '[select(.kind == "ExternalSecret")] | length' "$alumni_render") == 3 ]]
 [[ $(yq eval-all '[select(.kind == "Deployment")] | length' "$alumni_render") == 3 ]]
 [[ $(yq eval-all -rN 'select(.kind == "Deployment" and .metadata.name == "alumni-be") | .spec.strategy.type' "$alumni_render") == Recreate ]]
@@ -324,20 +319,14 @@ validate_render "$alumni_render" alumni-production "${alumni_args[@]}"
 for workload in user admin; do
   [[ $(WORKLOAD="alumni-$workload" yq eval-all -rN 'select(.kind == "Deployment" and .metadata.name == strenv(WORKLOAD)) | .spec | has("strategy")' "$alumni_render") == false ]]
 done
-if helm template alumni-production argocd/charts/application "${alumni_args[@]}" --set-string be.deploymentStrategy=Invalid >/dev/null 2>&1; then
+if helm template alumni-production argocd/charts/application --values "$alumni_private_metadata" "${alumni_args[@]}" --set-string be.deploymentStrategy=Invalid >/dev/null 2>&1; then
   echo "Invalid deployment strategy was accepted" >&2
   exit 1
 fi
 [[ $(yq eval-all '[select(.kind == "HTTPRoute" or .kind == "Ingress")] | length' "$alumni_render") == 0 ]]
 
 alumni_public_render="$TEMPORARY_DIRECTORY/alumni-public.yaml"
-validate_render "$alumni_public_render" alumni-production \
-  --values applications/alumni/meta.yaml \
-  --values applications/alumni/instances/production.yaml \
-  --set-string _context.application=alumni \
-  --set-string _context.instance.type=production \
-  --set _context.secrets.enabled=true \
-  --set-string _context.secrets.server=https://vault.platform.scg.sh
+validate_render "$alumni_public_render" alumni-production --values applications/alumni/meta.yaml "${alumni_args[@]}"
 for kind in HTTPRoute ListenerSet Certificate; do
   [[ $(KIND="$kind" yq eval-all '[select(.kind == strenv(KIND))] | length' "$alumni_public_render") == 3 ]]
 done

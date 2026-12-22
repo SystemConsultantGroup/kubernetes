@@ -10,6 +10,20 @@ test database or migrate legacy production data.
 | admin | admin.test.alumni.scg.skku.ac.kr |
 | be | api.test.alumni.scg.skku.ac.kr |
 
+## Backend credentials
+
+Before deploying, populate `kv/applications/alumni/production/be` in Vault.
+The backend requires all eight keys:
+
+- `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD`: use an application account on
+  `alumni-haproxy.mysql:3306` with Flyway permissions scoped to `alumni_prod`.
+- `AUTH_JWT_SECRET`: the backend signing secret.
+- `SPRING_DATA_REDIS_PASSWORD`: must match `REDIS_PASSWORD` for
+  [Alumni storage](../alumni-storage/README.md).
+- `MINIO_ENDPOINT`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`: use the S3 API
+  endpoint and the [upload account](../alumni-storage/README.md#upload-account),
+  not the database backup credentials.
+
 ## Rollout order
 
 1. Merge the backend platform-profile PR and wait for the backend image lock to
