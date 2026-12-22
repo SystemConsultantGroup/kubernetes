@@ -1,0 +1,39 @@
+{{- $instanceType := .Values._context.instance.type -}}
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: managed-defaults
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  limits:
+    - type: Container
+      defaultRequest:
+        cpu: 100m
+        memory: 128Mi
+      {{- if ne $instanceType "production" }}
+      default:
+        memory: 1Gi
+      {{- end }}
+{{- if ne $instanceType "production" }}
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: managed-budget
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  hard:
+    {{- if eq $instanceType "preview" }}
+    pods: "4"
+    requests.cpu: "2"
+    requests.memory: 4Gi
+    limits.memory: 8Gi
+    {{- else }}
+    pods: "16"
+    requests.cpu: "4"
+    requests.memory: 8Gi
+    limits.memory: 16Gi
+    {{- end }}
+{{- end }}

@@ -53,6 +53,9 @@ spec:
       labels:
         {{- include "application.commonLabels" (dict "root" $ "workload" $name) | nindent 8 }}
     spec:
+      {{- if ne $instanceType "production" }}
+      priorityClassName: scg-{{ $instanceType }}
+      {{- end }}
       automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true

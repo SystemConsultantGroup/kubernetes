@@ -140,6 +140,18 @@ proxied domain. See the chart's
 for routing details. Application owners only edit metadata and submit a PR;
 no cluster credentials or `k` access are needed.
 
+### CPU and memory
+
+Set `resources` per workload in `meta.yaml` when the defaults do not fit.
+With no settings, new containers request `100m` CPU and `128Mi` memory.
+Testing and preview default to a `1Gi` memory limit. Specify a matching or
+larger limit if requesting more memory. Production has no default limit.
+
+Before increasing replicas or requests, check the
+[namespace budgets](../argocd/charts/application/README.md#defaults-and-quotas).
+Include room for a rolling update. If a workload needs more than its budget,
+explain the requirement in the pull request for platform review.
+
 ### Full example
 
 `meta.yaml` can configure multiple workloads and route between them:

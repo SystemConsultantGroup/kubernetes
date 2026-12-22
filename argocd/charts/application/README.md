@@ -151,7 +151,8 @@ Other workloads retain the default rolling-update behavior when the field is omi
 
 ## `resources`
 
-`resources` follows Kubernetes `ResourceRequirements`:
+Set `resources` in `meta.yaml` to size a workload for all its instances.
+The chart passes these fields through as Kubernetes `ResourceRequirements`:
 
 ```yaml
 resources:
@@ -176,6 +177,29 @@ A resource claim contains:
 
 The schema accepts arbitrary resource-name keys and quantity strings; Kubernetes
 performs the resource-specific validation.
+
+### Defaults and quotas
+
+Each managed namespace has a `LimitRange`. When a new container specifies
+neither a request nor a limit for a resource, the default request is `100m`
+CPU or `128Mi` memory. If only a limit is supplied, Kubernetes normally copies
+it into the request. There is no default CPU limit. Testing and preview add a
+`1Gi` default memory limit. Set an explicit memory limit at least as large as
+the request if requesting more than `1Gi` in those environments.
+
+| Instance | Priority | Active pods | CPU requests | Memory requests | Memory limits |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Production | Default (0) | No quota | No quota | No quota | No quota or default limit |
+| Testing | `scg-testing` | 16 | 4 | `8Gi` | `16Gi` |
+| Preview | `scg-preview` | 4 | 2 | `4Gi` | `8Gi` |
+
+Quotas are totals **per namespace**, not per workload or across previews.
+Allow room for old and new pods during rolling updates. A pod that exceeds a
+quota is rejected, not resized. Check Deployment and ReplicaSet events for
+`FailedCreate` before increasing replica counts or resource requests. The
+[priority classes](../../README.md#scheduling-priority) must exist before
+non-production pods are created. Defaults apply on pod admission, not to
+existing pods. Custom applications are outside this chart.
 
 ## `env`
 
