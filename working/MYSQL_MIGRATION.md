@@ -12,41 +12,81 @@ This is a checkpoint, not a runbook or authorization to deploy. Use the
 [database notes](DATABASE.md) and [rehearsal guide](DATABASE_MIGRATION_GUIDE.md)
 are historical evidence, not the current sequence, topology, or backup plan.
 
-## Next: move the two approved applications
+## Next: Room Reservation
 
-| Order | Legacy source and layout | Preserve or verify |
+**ICC Haedong is live on the new cluster.** Room Reservation is the other
+approved migration. Start with read-only inspection of its application source,
+legacy Argo CD Applications, and [configuration repository](https://github.com/SystemConsultantGroup/room-reservation-config).
+Use `main` in this Kubernetes repository, not the superseded local
+`migration/icc-haedong` branch with its per-application TLS proposal.
+
+The last inventory found four single-replica Deployments, no volumes, and no
+readiness probes. Recheck `room-reservation-{be,fe}-{dev,prod}` through
+`legacy-master` using remote context `kubernetes-admin@kubernetes`. Keep
+`admin@scg` for the new cluster. The config revision was `a25c1155`, with
+`overlays/{dev,prod}/{be,fe}`; it is not an application source revision.
+
+| Legacy namespace | Frontend (3000) | API (8000) |
 | --- | --- | --- |
-| 1. ICC Haedong Seminar Reservation | `ICC-haedong-seminar-reservation-config`, `overlays/prod` | One workload on port 3000, `seminar.scg.skku.ac.kr`, upload size limit |
-| 2. Room Reservation | `room-reservation-config`, `overlays/{dev,prod}/{be,fe}` | API on 8000, frontend on 3000, CORS, path rewrites, frontend API URL |
+| `reservation-dev` | `reservation-dev.scg.skku.ac.kr` | `api.reservation-dev.scg.skku.ac.kr` |
+| `reservation-prod` | `semi.room.scg.skku.ac.kr` | `api.reservation.scg.skku.ac.kr` |
 
-Neither uses a PVC. **No new application PVC without explicit approval.**
+Resolve the two development hostnames versus the managed chart's single
+[testing hostname](../argocd/charts/application/README.md#testing-and-preview-domains)
+before implementing routing. Verify frontend build-time API URLs, NGINX path
+rewrites, CORS, cookies, and any authentication redirects. No Room database
+mapping, secret transfer, DNS grant, or deployment has been completed.
+
+**No new application PVC without explicit approval.**
 Kafka, Vaultwarden, Headscale, Prompt Battle, and Codex LB will not migrate.
 Check dependencies before retiring them. Exclusion does not authorize deleting
 resources or data; legacy Longhorn volumes use the `Delete` reclaim policy.
 
-For each move:
+### Migration checks
 
 1. Start from the live legacy Argo CD Application, not just the repository
    name. Match the running image digest to the application source commit,
    not the configuration commit. Verify image availability, non-root startup,
    readiness, and resource requests against the [managed application guide](../applications/README.md).
-1. Both pilots import Secrets as environment variables. Confirm database
-   host, schema, TLS, source-address grants, and other dependencies per
-   environment. These mappings are **not yet verified**. Arrange approved
-   delivery through the new Vault without putting values in Git or logs.
+1. Room imports `reservation-secret` and `reservation-fe-secret` in each
+   namespace. Obtain approval before inspecting or transferring values.
+   Confirm database host, schema, TLS, source-address grants, and other
+   dependencies per environment. Deliver configuration through the new
+   Vault without putting values in Git or logs.
    Legacy Vault has one Longhorn replica; verify independent recovery before
    retiring it. Never give testing or preview code production credentials.
 1. Check startup migrations, scheduled tasks, session state, and writable
    files before running two copies. Prevent competing writers and duplicate
    jobs. Validate the new deployment before switching traffic. A merge to
    `main` can start workloads even before DNS changes.
-1. Verify DNS ownership and certificate issuance for each `scg.skku.ac.kr`
-   name. The existing Bindizr issuer selects Alumni names only. Room's two
-   development hosts also differ from the managed chart's single testing
-   hostname. Decide how to preserve routing before cutover.
-1. Agree on rollback, switch traffic, verify application behavior, and check
-   legacy traffic has drained before stopping the old workload. Record the
-   verified application-to-schema mapping for the later database move.
+1. Since `2be99e5`, managed production hostnames under `scg.skku.ac.kr`
+   automatically select Bindizr. Request [one exact challenge TXT grant](../argocd/platform/cert-manager/README.md#authorize-a-hostname)
+   per new hostname on `platform-acme`. Do not create per-app keys or grant
+   zone-wide TXT access. Existing Alumni names keep their dedicated solver.
+1. Agree on downtime and rollback with the owner. Check DNS TTLs early.
+   Verify certificate issuance and HTTPS before replacing address records.
+   Stop legacy writers before opening new write routes. Record the verified
+   application-to-schema mapping for the later database move.
+
+## ICC Haedong cutover — 2026-12-22
+
+- [Source PR #6](https://github.com/SystemConsultantGroup/ICC-haedong-seminar-reservation/pull/6)
+  moved to non-root Node 24, removed sensitive logging, and replaced production
+  schema synchronization with authentication. CI now publishes an image on
+  `master` without changing either deployment. Use the [production lock](../applications/icc-haedong-seminar-reservation/instances/production.yaml)
+  for the deployed source revision and digest.
+- `3c6b5ab` staged only `GET /` through the Gateway. The new pod authenticated
+  to legacy MySQL on SCC, the certificate issued through `platform-acme`, and
+  the landing page matched legacy byte for byte. The route restriction did not
+  block direct in-cluster access. Haedong's own grants from E2S remain unverified.
+- Legacy config commit `8fec703` scaled the deployment to zero. After verifying
+  no serving endpoints, `823d656` opened the full route. Five pages and two
+  assets returned HTTPS 200. Bindizr A record 155 for `seminar.scg.skku.ac.kr`
+  changed from `115.145.150.214` to `115.145.134.232` (TTL 3600). Authoritative,
+  Cloudflare, and Google DNS agreed; both Argo CD Applications were healthy.
+- **Owner acceptance pending:** sign-in, reCAPTCHA, and reservation creation
+  were not exercised. No production write test was performed. Keep the legacy
+  deployment stopped and retained. See [operations and rollback](../applications/icc-haedong-seminar-reservation/README.md).
 
 ## Open issues independent of the pilots
 
@@ -72,6 +112,7 @@ For each move:
 | Legacy MySQL on E1S | Still required. The owner reported an existing backup. Re-inventory live schemas and clients before planning cutover; the rehearsal dump is not authoritative. |
 | `central` | Retired in `b0d98dc`. Both members contained only three rehearsal marker rows and no application accounts. PXC and HAProxy are paused, schedules removed, PITR disabled. Both claims and backup records were retained. Do not reuse or purge. |
 | `alumni` | Dedicated PXC 8.4.8 on SCC and E2S. The new backend connects to `alumni-haproxy.mysql`. Keep it isolated; do not infer legacy production has migrated. |
+| ICC Haedong | Application moved; `icc_haedong_reservation_prod` remains on `mysql-scg.scg.skku.ac.kr:3306`. No database cutover. |
 | Bindizr | Already on new Kubernetes, but both replicas connected to legacy MySQL. Plan a separate `dns_prod` cutover to `internal`. Its Vault `DB_URL` feeds an ExternalSecret; the platform Deployment is outside Reloader's scope. Coordinate the rollout explicitly. |
 
 ## Resume MySQL after application migration
