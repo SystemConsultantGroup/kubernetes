@@ -8,13 +8,6 @@ web:
   http:
     port: 3000
     domain: seminar.scg.skku.ac.kr
-    # Only serve the landing page until the legacy deployment stops.
-    rules:
-      - matches:
-          - method: GET
-            path:
-              type: Exact
-              value: /
   readinessProbe:
     tcpSocket:
       port: http
