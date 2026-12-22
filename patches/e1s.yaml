@@ -1,7 +1,7 @@
 # Engineering 1 Server node specific patches
 apiVersion: v1alpha1
 kind: HostnameConfig
-hostname: k8s.e1s
+hostname: e1s.k8s
 auto: off
 ---
 apiVersion: v1alpha1
