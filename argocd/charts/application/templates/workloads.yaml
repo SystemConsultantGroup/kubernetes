@@ -67,6 +67,12 @@ spec:
           image: {{ $image | quote }}
           imagePullPolicy: IfNotPresent
           securityContext:
+            {{- with $workload.runAsUser }}
+            runAsUser: {{ . | int64 }}
+            {{- end }}
+            {{- with $workload.runAsGroup }}
+            runAsGroup: {{ . | int64 }}
+            {{- end }}
             allowPrivilegeEscalation: false
             capabilities:
               drop:

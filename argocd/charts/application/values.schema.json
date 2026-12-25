@@ -2017,6 +2017,16 @@
           "type": "integer",
           "minimum": 1
         },
+        "runAsUser": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4294967294
+        },
+        "runAsGroup": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4294967294
+        },
         "deploymentStrategy": {
           "enum": [
             "RollingUpdate",

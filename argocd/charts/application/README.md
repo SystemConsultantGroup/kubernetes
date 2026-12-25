@@ -31,6 +31,7 @@ web:
 | Field | Behavior |
 | --- | --- |
 | `replicas` | Positive integer, default `1`. Previews always run one replica. |
+| `runAsUser`, `runAsGroup` | Optional container UID and primary GID overrides. Set either or both to integers from `1` to `4294967294`. |
 | [`deploymentStrategy`](#deploymentstrategy) | `RollingUpdate` (default) or `Recreate` |
 | [`resources`](#resources) | Kubernetes container requests and limits, subject to namespace defaults and quotas |
 | [`env`](#env) | Explicit environment variables, including individual key references |
@@ -39,9 +40,14 @@ web:
 | [`http`](#http) | Container port, Service, and optional Gateway routing and policies |
 
 The chart runs one non-root container per Pod with privilege escalation disabled,
-all capabilities dropped, and no automatic service account token mount. It does
-not expose custom commands, extra ports, volumes, service accounts, or liveness
-and startup probes. For other Pod settings, consider a custom application.
+all capabilities dropped, and no automatic service account token mount. Leave
+`runAsUser` and `runAsGroup` unset to keep the image defaults. For an existing
+image that needs overrides, verify that it starts and can write to its required
+paths under the chosen IDs. The overrides do not grant filesystem permissions.
+
+The chart does not expose custom commands, extra ports, volumes, service
+accounts, or liveness and startup probes. For other Pod settings, consider a
+custom application.
 
 ## Immutable locks
 

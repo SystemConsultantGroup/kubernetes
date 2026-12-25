@@ -126,6 +126,8 @@
       "additionalProperties": false,
       "properties": {
         "replicas": {"type": "integer", "minimum": 1},
+        "runAsUser": {"type": "integer", "minimum": 1, "maximum": 4294967294},
+        "runAsGroup": {"type": "integer", "minimum": 1, "maximum": 4294967294},
         "deploymentStrategy": {"enum": ["RollingUpdate", "Recreate"]},
         "resources": {"$ref": "#/$defs/kubernetesDefinitions/io.k8s.api.core.v1.ResourceRequirements"},
         "env": {
