@@ -20,6 +20,16 @@ use sandbox credentials.
 
 ## Application workflow
 
+Automated Apply uses this repository's
+[`GITHUB_TOKEN`](https://docs.github.com/en/actions/concepts/security/github_token#about-the-github_token)
+to verify the source revision, PR state and artifact attestations. The source
+repository must be publicly readable to that token. [GitHub Free only supports
+artifact attestations for public repositories](https://docs.github.com/en/code-security/getting-started/github-security-features#artifact-attestations).
+If either requirement isn't met, keep building and publishing images separately
+and open a PR here to update the lock with the image digest and full source
+commit for review. Don't disable verification or change repository visibility
+just to enable automation.
+
 1. Merge the [managed application](../../applications/README.md#managed-application)
    first. The workload must already exist in `meta.yaml` and the production
    lock. Add a complete testing lock before enabling pushes to `testing`.
