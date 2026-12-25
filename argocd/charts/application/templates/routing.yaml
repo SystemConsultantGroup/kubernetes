@@ -4,6 +4,7 @@
 {{- $previewWorkload := $context.instance.workload | default "" -}}
 {{- $workloads := omit .Values "_context" -}}
 {{- $routeGroups := list -}}
+{{- $certificatesOnly := include "application.productionCertificatesOnly" . -}}
 {{- range $owner, $workload := $workloads -}}
   {{- if and $workload.http $workload.http.domain (or (eq $instanceType "production") (not $workload.http.productionOnly)) -}}
     {{- $routeGroups = append $routeGroups (dict "owner" $owner "http" $workload.http) -}}
@@ -11,6 +12,7 @@
 {{- end -}}
 
 {{- if eq $instanceType "production" -}}
+  {{- $certificateCount := 0 -}}
   {{- range $group := $routeGroups -}}
     {{- $owner := $group.owner -}}
     {{- $http := $group.http -}}
@@ -27,6 +29,7 @@
       {{- end -}}
       {{- $suffix := trunc 8 (sha256sum $hostname) -}}
       {{- $resourceName := include "application.resourceName" (dict "name" (printf "%s-%s-%s" $application $owner $suffix) "limit" 59) -}}
+      {{- if not $certificatesOnly }}
       {{- $listenerName := $resourceName }}
 ---
 apiVersion: gateway.networking.k8s.io/v1
@@ -97,7 +100,9 @@ spec:
 {{ include "application.envoyExtensionPolicy" (dict "root" $ "name" (include "application.resourceName" (dict "name" (printf "%s-%s-injector" $resourceName $ruleName))) "owner" $owner "routeName" $resourceName "ruleName" $ruleName "inject" $inject) }}
     {{- end }}
   {{- end }}
+  {{- end }}
   {{- if not $external }}
+  {{- $certificateCount = add $certificateCount 1 -}}
   {{- $bindizr := or (eq $hostname "scg.skku.ac.kr") (hasSuffix ".scg.skku.ac.kr" $hostname) (eq $hostname "icc.skku.ac.kr") (hasSuffix ".icc.skku.ac.kr" $hostname) (eq $hostname "cssys.cs.skku.ac.kr") }}
   {{- $defaultIssuer := ternary "zerossl-bindizr" "zerossl-cloudflare" $bindizr }}
 ---
@@ -117,6 +122,9 @@ spec:
   {{- end }}
 {{- end }}
 {{- end }}
+  {{- if and $certificatesOnly (eq $certificateCount 0) -}}
+    {{- fail "certificate-only production staging requires at least one non-external hostname" -}}
+  {{- end }}
 {{ else if eq $instanceType "testing" -}}
   {{- if gt (len $routeGroups) 0 -}}
 ---

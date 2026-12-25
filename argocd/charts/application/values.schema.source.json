@@ -154,6 +154,11 @@
       "required": ["application", "instance", "htmlInjector"],
       "properties": {
         "application": {"$ref": "#/$defs/workloadName"},
+        "productionCertificatesOnly": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"$ref": "#/$defs/workloadName"}
+        },
         "htmlInjector": {
           "type": "object",
           "additionalProperties": false,

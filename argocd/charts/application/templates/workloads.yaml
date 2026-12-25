@@ -5,6 +5,7 @@
 {{- $secrets := $context.secrets | default (dict) -}}
 {{- $secretsEnabled := $secrets.enabled | default false -}}
 {{- $workloads := omit .Values "_context" -}}
+{{- $certificatesOnly := include "application.productionCertificatesOnly" . -}}
 {{- if eq (len $workloads) 0 -}}
   {{- fail "at least one workload is required" -}}
 {{- end -}}
@@ -20,6 +21,7 @@
   {{- if $render -}}
     {{- $source := required (printf "workload %q has no source lock" $name) $workload.source -}}
     {{- $image := required (printf "workload %q has no image lock" $name) $workload.image -}}
+    {{- if not $certificatesOnly -}}
     {{- $resourceName := include "application.workloadName" (dict "root" $ "workload" $name) -}}
 ---
 apiVersion: apps/v1
@@ -126,5 +128,6 @@ spec:
       protocol: TCP
       appProtocol: http
     {{ end }}
+    {{- end }}
   {{ end }}
 {{ end }}

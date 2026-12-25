@@ -1,3 +1,10 @@
+{{- define "application.productionCertificatesOnly" -}}
+{{- $context := .Values._context -}}
+{{- if and (eq $context.instance.type "production") (has $context.application ($context.productionCertificatesOnly | default (list))) -}}
+true
+{{- end -}}
+{{- end -}}
+
 {{- define "application.commonLabels" -}}
 app.kubernetes.io/name: {{ .workload | quote }}
 app.kubernetes.io/instance: {{ .root.Release.Name | quote }}

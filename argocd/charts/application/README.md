@@ -49,6 +49,22 @@ The chart does not expose custom commands, extra ports, volumes, service
 accounts, or liveness and startup probes. For other Pod settings, consider a
 custom application.
 
+## Platform certificate pre-issuance
+
+Platform operators can list an exact, not-yet-managed application name in
+`_context.productionCertificatesOnly` in the chart’s `values.yaml`. Before
+adding its normal production lock and metadata, confirm Argo CD reconciled the
+chart change. Render with the production AppSet context and verify that only
+the expected Certificates render. The normal lock is still required; testing
+and previews are unchanged.
+
+Never select a live managed production application: Argo CD would prune its
+workloads, routes, and other managed resources. Removing the selection starts
+the normal deployment. Coordinate that change as a cutover and keep the same
+Certificate and Secret names. To abandon staging without deploying, remove
+the production lock before removing the selection; never revert the guard
+alone while the lock is present.
+
 ## Immutable locks
 
 Each rendered workload needs exactly `source` and `image` from the same build.

@@ -1,4 +1,5 @@
 {{- $instanceType := .Values._context.instance.type -}}
+{{- if not (include "application.productionCertificatesOnly" .) -}}
 apiVersion: v1
 kind: LimitRange
 metadata:
@@ -34,4 +35,5 @@ spec:
     requests.memory: 8Gi
     limits.memory: 16Gi
     {{- end }}
+{{- end }}
 {{- end }}
