@@ -1,0 +1,33 @@
+fe:
+  replicas: 1
+  runAsUser: 1000
+  runAsGroup: 1000
+  readinessProbe:
+    tcpSocket:
+      port: http
+  http:
+    port: 3000
+    domain: apply.scg.skku.ac.kr
+    rules:
+      - name: api
+        matches:
+          - path:
+              type: PathPrefix
+              value: /v1
+        backendRefs:
+          - name: be
+      - name: frontend
+        matches:
+          - path:
+              type: PathPrefix
+              value: /
+be:
+  replicas: 1
+  deploymentStrategy: Recreate
+  runAsUser: 1000
+  runAsGroup: 1000
+  readinessProbe:
+    tcpSocket:
+      port: http
+  http:
+    port: 8000
