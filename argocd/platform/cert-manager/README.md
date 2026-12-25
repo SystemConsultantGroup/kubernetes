@@ -7,7 +7,8 @@ selects the issuer per hostname and requests a certificate unless
 
 | Hostname | Default issuer | Platform action before merge |
 | --- | --- | --- |
-| `scg.skku.ac.kr` or a subdomain | `zerossl-bindizr` | [Authorize the exact challenge name](#authorize-a-hostname) |
+| `scg.skku.ac.kr`, `icc.skku.ac.kr`, or a subdomain of either | `zerossl-bindizr` | [Authorize the exact challenge name](#authorize-a-hostname) in its zone |
+| `cssys.cs.skku.ac.kr` only | `zerossl-bindizr` | Verify the public challenge CNAME and authorize its exact target |
 | Other names | `zerossl-cloudflare` | Confirm the configured Cloudflare account can validate the zone |
 
 DNS-01 works before traffic moves. It does not change address records.
@@ -15,17 +16,30 @@ DNS-01 works before traffic moves. It does not change address records.
 
 ## DNS-01 through Bindizr
 
-The [Bindizr issuer](manifests/bindizr-issuer.yaml) selects the shared
-`platform-acme` key for the zone. Its three existing Alumni `dnsNames` matches
-have priority over `dnsZones` and continue to use `alumni-acme`. The selector
-chooses a key; only the key's Bindizr grants authorize updates.
+The [Bindizr issuer](manifests/bindizr-issuer.yaml) uses the shared
+`platform-acme` key for the two direct zones and the exact CSE hostname.
+Only the exact CSE solver follows a challenge CNAME. The three exact Alumni
+matches still take priority over zone matches and use `alumni-acme`. A solver
+selector chooses a key; only the key's Bindizr grants authorize updates.
 
 ### Authorize a hostname
 
-A Bindizr administrator grants each approved hostname once, before merging
-the application. No new key, Vault entry, or issuer edit is needed. Confirm
-`scg.skku.ac.kr` is authoritative with no intervening delegation. Check the
-role's existing grants with `bindizr role grants platform-acme` before adding one.
+Before merging the application, confirm that public authoritative DNS for
+its challenge follows the expected path and serves changes made in Bindizr.
+For a direct hostname, confirm there is no intervening delegation. For
+`cssys.cs.skku.ac.kr`, confirm the public CNAME from
+`_acme-challenge.cssys.cs.skku.ac.kr` to
+`_acme-challenge.cssys.cs.scg.skku.ac.kr`. Grant only the target in
+`scg.skku.ac.kr`, not the original name or the whole CSE zone.
+
+A Bindizr administrator checks `bindizr role grants platform-acme` and grants
+only the approved challenge TXT name. No new key, Vault entry, or issuer edit
+is needed for a hostname already covered by the shared solver.
+
+| Hostname | Grant zone | Exact TXT pattern |
+| --- | --- | --- |
+| `profsystem.icc.skku.ac.kr` | `icc.skku.ac.kr` | `_acme-challenge.profsystem` |
+| `cssys.cs.skku.ac.kr` | `scg.skku.ac.kr` | `_acme-challenge.cssys.cs` |
 
 For `seminar.scg.skku.ac.kr`:
 

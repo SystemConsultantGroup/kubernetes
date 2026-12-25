@@ -221,9 +221,10 @@ Each domain gets a ListenerSet and HTTPRoute on the public Gateway.
 | `external: true` | HTTP, port 80 | Excluded from ExternalDNS; arrange DNS and TLS termination outside the platform |
 
 Leave `http.certificateIssuer` unset for automatic selection per hostname,
-even when one workload serves multiple zones. `scg.skku.ac.kr` and its
-subdomains use `zerossl-bindizr`; other names default to `zerossl-cloudflare`.
-A value explicitly set on the workload overrides both defaults for all its
+even when one workload serves multiple zones. `scg.skku.ac.kr`,
+`icc.skku.ac.kr`, their subdomains, and the exact name `cssys.cs.skku.ac.kr`
+use `zerossl-bindizr`. Other names default to `zerossl-cloudflare`. A value
+explicitly set on the workload overrides these defaults for all its
 non-external production domains.
 
 Before merging a new Bindizr hostname, have a platform operator

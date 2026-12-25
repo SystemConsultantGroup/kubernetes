@@ -25,8 +25,22 @@ spec:
               name: bindizr-rfc2136
               key: tsig-secret
       - selector:
+          dnsNames:
+            - cssys.cs.skku.ac.kr
+        dns01:
+          cnameStrategy: Follow
+          rfc2136:
+            nameserver: bindizr-dns.bindizr.svc.cluster.local:53
+            protocol: TCP
+            tsigKeyName: platform-acme
+            tsigAlgorithm: HMACSHA256
+            tsigSecretSecretRef:
+              name: platform-rfc2136
+              key: tsig-secret
+      - selector:
           dnsZones:
             - scg.skku.ac.kr
+            - icc.skku.ac.kr
         dns01:
           rfc2136:
             nameserver: bindizr-dns.bindizr.svc.cluster.local:53

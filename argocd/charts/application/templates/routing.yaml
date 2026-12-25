@@ -98,7 +98,7 @@ spec:
     {{- end }}
   {{- end }}
   {{- if not $external }}
-  {{- $bindizr := or (eq $hostname "scg.skku.ac.kr") (hasSuffix ".scg.skku.ac.kr" $hostname) }}
+  {{- $bindizr := or (eq $hostname "scg.skku.ac.kr") (hasSuffix ".scg.skku.ac.kr" $hostname) (eq $hostname "icc.skku.ac.kr") (hasSuffix ".icc.skku.ac.kr" $hostname) (eq $hostname "cssys.cs.skku.ac.kr") }}
   {{- $defaultIssuer := ternary "zerossl-bindizr" "zerossl-cloudflare" $bindizr }}
 ---
 apiVersion: cert-manager.io/v1
