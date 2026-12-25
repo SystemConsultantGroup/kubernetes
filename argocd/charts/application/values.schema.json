@@ -1946,6 +1946,9 @@
         "domain": {
           "$ref": "#/$defs/domainOrDomains"
         },
+        "productionOnly": {
+          "type": "boolean"
+        },
         "certificateIssuer": {
           "$ref": "#/$defs/hostname"
         },
@@ -1973,8 +1976,17 @@
       "allOf": [
         {
           "if": {
-            "required": [
-              "rules"
+            "anyOf": [
+              {
+                "required": [
+                  "rules"
+                ]
+              },
+              {
+                "required": [
+                  "productionOnly"
+                ]
+              }
             ]
           },
           "then": {

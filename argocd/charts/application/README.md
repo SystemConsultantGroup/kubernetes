@@ -231,13 +231,21 @@ certificates. `external` and `certificateIssuer` have no effect. The platform
 [restricts these listeners](../../platform/gateway/README.md#client-network-boundary);
 application settings cannot widen access.
 
-- Testing combines all domain-bearing workloads' rules on
+Set `http.productionOnly: true` to contribute a domain owner's rules only in
+production. This optional boolean defaults to `false` and requires `http.domain`.
+The chart skips those rules before selecting testing or preview routes, so they
+get no HTML injection policies there. Another owner's matching rules can still
+route to the workload's Service. This setting doesn't disable the workload,
+withhold production routes, or gate startup.
+
+- Testing combines the remaining domain owners' rules on
   `<application>.testing.scg.sh`. Check for conflicting paths.
 - A preview uses `<application>-<workload>-<pull-request>.preview.scg.sh`.
-  It includes each domain owner's full rule set if a rule targets the preview
-  workload. Other local workload references in those rules use testing Services.
-  When needed, the chart adds a ReferenceGrant in `<application>-testing` for
-  HTTPRoutes from that preview namespace to reference Services there.
+  It includes each remaining domain owner's full rule set if a rule targets the
+  preview workload. Other local workload references in those rules use testing
+  Services. When needed, the chart adds a ReferenceGrant in
+  `<application>-testing` for HTTPRoutes from that preview namespace to reference
+  Services there.
 
 ## `http.rules`
 
@@ -264,6 +272,11 @@ api:
   http:
     port: 9000
 ```
+
+To give `api` its own production hostname, set `api.http.domain` to
+`api.shop.scg.sh` and `api.http.productionOnly` to `true`. This keeps the API
+host's default `/` rule from competing with `web`'s fallback in testing. In
+testing and API previews, `web`'s `/api` rule still routes to the API Service.
 
 ### Backend references
 

@@ -87,6 +87,7 @@
       "properties": {
         "port": {"type": "integer", "minimum": 1, "maximum": 65535},
         "domain": {"$ref": "#/$defs/domainOrDomains"},
+        "productionOnly": {"type": "boolean"},
         "certificateIssuer": {"$ref": "#/$defs/hostname"},
         "allowCIDRs": {
           "type": "array",
@@ -107,7 +108,9 @@
       },
       "allOf": [
         {
-          "if": {"required": ["rules"]},
+          "if": {
+            "anyOf": [{"required": ["rules"]}, {"required": ["productionOnly"]}]
+          },
           "then": {"required": ["domain"]}
         },
         {

@@ -3,15 +3,15 @@
 {{- $instanceType := $context.instance.type -}}
 {{- $previewWorkload := $context.instance.workload | default "" -}}
 {{- $workloads := omit .Values "_context" -}}
-{{- $allGroups := list -}}
+{{- $routeGroups := list -}}
 {{- range $owner, $workload := $workloads -}}
-  {{- if and $workload.http $workload.http.domain -}}
-    {{- $allGroups = append $allGroups (dict "owner" $owner "http" $workload.http) -}}
+  {{- if and $workload.http $workload.http.domain (or (eq $instanceType "production") (not $workload.http.productionOnly)) -}}
+    {{- $routeGroups = append $routeGroups (dict "owner" $owner "http" $workload.http) -}}
   {{- end -}}
 {{- end -}}
 
 {{- if eq $instanceType "production" -}}
-  {{- range $group := $allGroups -}}
+  {{- range $group := $routeGroups -}}
     {{- $owner := $group.owner -}}
     {{- $http := $group.http -}}
     {{- $domains := list $http.domain -}}
@@ -118,7 +118,7 @@ spec:
 {{- end }}
 {{- end }}
 {{ else if eq $instanceType "testing" -}}
-  {{- if gt (len $allGroups) 0 -}}
+  {{- if gt (len $routeGroups) 0 -}}
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
@@ -142,8 +142,8 @@ spec:
   hostnames:
     - {{ include "application.testingHostname" $ | quote }}
   rules:
-    {{- include "application.rules" (dict "root" $ "workloads" $workloads "groups" $allGroups) | nindent 4 }}
-  {{- range $group := $allGroups -}}
+    {{- include "application.rules" (dict "root" $ "workloads" $workloads "groups" $routeGroups) | nindent 4 }}
+  {{- range $group := $routeGroups -}}
     {{- $owner := $group.owner -}}
     {{- $rules := $group.http.rules | default (list (dict)) -}}
     {{- range $index, $rule := $rules -}}
@@ -158,7 +158,7 @@ spec:
   {{- end }}
 {{- else if eq $instanceType "preview" -}}
   {{- $previewGroups := list -}}
-  {{- range $group := $allGroups -}}
+  {{- range $group := $routeGroups -}}
     {{- $targetsPreview := false -}}
     {{- $owner := $group.owner -}}
     {{- $rules := $group.http.rules | default (list (dict)) -}}
