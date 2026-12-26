@@ -6,5 +6,5 @@ frontend:
 backend:
   source:
     repository: https://github.com/SystemConsultantGroup/S-top-backend.git
-    revision: d7dcda81c40e85927324471a9a0570215850a643
-  image: ghcr.io/systemconsultantgroup/s-top-be@sha256:7d92e2c107813adaa3a94e02f230ed5789d6b8cc08388ab8eeacf75252f51b53
+    revision: 4046a59c9e49c6beba952ab3dc2ed4412e26d8f7
+  image: ghcr.io/systemconsultantgroup/s-top-be@sha256:d888f48757309b52585500c51cbea8aa32fd543d44705b3f39f2b24b9e325148
