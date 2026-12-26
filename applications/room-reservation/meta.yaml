@@ -1,0 +1,83 @@
+fe:
+  replicas: 1
+  runAsUser: 1001
+  runAsGroup: 1001
+  http:
+    port: 3000
+    domain: semi.room.scg.skku.ac.kr
+  env:
+    - name: NEXT_PUBLIC_API_URL
+      value: https://api.reservation.scg.skku.ac.kr
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
+  readinessProbe:
+    tcpSocket:
+      port: http
+    initialDelaySeconds: 10
+    periodSeconds: 10
+be:
+  replicas: 1
+  runAsUser: 1000
+  runAsGroup: 1000
+  http:
+    port: 8000
+    domain: api.reservation.scg.skku.ac.kr
+    productionOnly: true
+  env:
+    - name: JAVA_TOOL_OPTIONS
+      value: "-Xms128m -Xmx512m"
+    - name: SPRING_PROFILES_ACTIVE
+      value: prod
+    - name: DB_URL
+      value: jdbc:mysql://115.145.150.240:3306/room_reservation_prod
+    - name: GOOGLE_CALLBACK_URI
+      value: https://api.reservation.scg.skku.ac.kr/auth/callback/google
+    - name: DB_USERNAME
+      valueFrom:
+        secretKeyRef:
+          name: room-reservation-be-environment
+          key: DB_USERNAME
+          optional: false
+    - name: DB_PASSWORD
+      valueFrom:
+        secretKeyRef:
+          name: room-reservation-be-environment
+          key: DB_PASSWORD
+          optional: false
+    - name: GOOGLE_CLIENT_ID
+      valueFrom:
+        secretKeyRef:
+          name: room-reservation-be-environment
+          key: GOOGLE_CLIENT_ID
+          optional: false
+    - name: GOOGLE_CLIENT_SECRET
+      valueFrom:
+        secretKeyRef:
+          name: room-reservation-be-environment
+          key: GOOGLE_CLIENT_SECRET
+          optional: false
+    - name: JWT_SECRET
+      valueFrom:
+        secretKeyRef:
+          name: room-reservation-be-environment
+          key: JWT_SECRET
+          optional: false
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      memory: 1Gi
+  readinessProbe:
+    httpGet:
+      path: /managementUnit
+      port: http
+      httpHeaders:
+        - name: Origin
+          value: https://semi.room.scg.skku.ac.kr
+    initialDelaySeconds: 20
+    periodSeconds: 10
