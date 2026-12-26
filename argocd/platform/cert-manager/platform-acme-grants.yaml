@@ -34,3 +34,9 @@ exhibition2.scg.skku.ac.kr:
 eeegrd.skku.edu:
   zone: scg.skku.ac.kr
   pattern: _acme-challenge.eeegrd
+taghedge.scg.skku.ac.kr:
+  zone: scg.skku.ac.kr
+  pattern: _acme-challenge.taghedge
+api.taghedge.scg.skku.ac.kr:
+  zone: scg.skku.ac.kr
+  pattern: _acme-challenge.api.taghedge
