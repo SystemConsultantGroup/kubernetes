@@ -1,0 +1,10 @@
+fe:
+  source:
+    repository: https://github.com/SystemConsultantGroup/timetable-planner-frontend.git
+    revision: 56116658af3d3b28488cd5b5ee19e4f649b72fc9
+  image: docker.io/scgskku/timetable-planner-fe-prod@sha256:bfe85aff8d794817ae91f44613740445cd4cf25c5fa6fb5db62d6f7d0a51e4d0
+be:
+  source:
+    repository: https://github.com/SystemConsultantGroup/timetable-planner-backend.git
+    revision: d29c0da80207de2b6300fce13b2a2f3c88db802c
+  image: docker.io/scgskku/timetable-planner-be-prod@sha256:00091db230881e39f8edc6645327731577f7e4fe1bb5558c62f1df77401f87ce

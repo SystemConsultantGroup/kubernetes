@@ -1,0 +1,43 @@
+fe:
+  runAsUser: 1001
+  runAsGroup: 1001
+  http:
+    port: 3000
+    domain: skkedule.scg.skku.ac.kr
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
+  readinessProbe:
+    tcpSocket:
+      port: http
+be:
+  deploymentStrategy: Recreate
+  runAsUser: 1000
+  runAsGroup: 1000
+  http:
+    port: 8080
+    domain: api.skkedule.scg.skku.ac.kr
+    productionOnly: true
+  env:
+    - name: SPRING_PROFILES_ACTIVE
+      value: prod-group
+    - name: JAVA_TOOL_OPTIONS
+      value: "-Xms128m -Xmx512m"
+    - name: REDIS_HOST
+      value: redis.timetable-planner-storage.svc.cluster.local
+    - name: REDIS_PORT
+      value: "6379"
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      memory: 1Gi
+  readinessProbe:
+    tcpSocket:
+      port: http
+    initialDelaySeconds: 20
+    periodSeconds: 10

@@ -1,0 +1,95 @@
+sso:
+  replicas: 1
+  deploymentStrategy: Recreate
+  env:
+    - name: KC_PROXY_HEADERS
+      value: xforwarded
+    - name: KC_DB
+      valueFrom:
+        secretKeyRef:
+          name: scg-sso-sso-environment
+          key: KC_DB
+          optional: false
+    - name: KC_BOOTSTRAP_ADMIN_USERNAME
+      valueFrom:
+        secretKeyRef:
+          name: scg-sso-sso-environment
+          key: KC_BOOTSTRAP_ADMIN_USERNAME
+          optional: false
+    - name: KC_BOOTSTRAP_ADMIN_PASSWORD
+      valueFrom:
+        secretKeyRef:
+          name: scg-sso-sso-environment
+          key: KC_BOOTSTRAP_ADMIN_PASSWORD
+          optional: false
+    - name: KC_DB_URL_HOST
+      valueFrom:
+        secretKeyRef:
+          name: scg-sso-sso-environment
+          key: KC_DB_URL_HOST
+          optional: false
+    - name: KC_DB_URL_PORT
+      valueFrom:
+        secretKeyRef:
+          name: scg-sso-sso-environment
+          key: KC_DB_URL_PORT
+          optional: false
+    - name: KC_DB_URL_DATABASE
+      valueFrom:
+        secretKeyRef:
+          name: scg-sso-sso-environment
+          key: KC_DB_URL_DATABASE
+          optional: false
+    - name: KC_DB_USERNAME
+      valueFrom:
+        secretKeyRef:
+          name: scg-sso-sso-environment
+          key: KC_DB_USERNAME
+          optional: false
+    - name: KC_DB_PASSWORD
+      valueFrom:
+        secretKeyRef:
+          name: scg-sso-sso-environment
+          key: KC_DB_PASSWORD
+          optional: false
+    - name: KC_HOSTNAME
+      valueFrom:
+        secretKeyRef:
+          name: scg-sso-sso-environment
+          key: KC_HOSTNAME
+          optional: false
+  resources:
+    requests:
+      cpu: 250m
+      memory: 768Mi
+    limits:
+      memory: 1536Mi
+  readinessProbe:
+    httpGet:
+      path: /health/ready
+      port: 9000
+    initialDelaySeconds: 15
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 6
+  http:
+    port: 8080
+    domain: sso.scg.skku.ac.kr
+    rules:
+      - name: root-redirect
+        matches:
+          - path:
+              type: Exact
+              value: /
+        filters:
+          - type: RequestRedirect
+            requestRedirect:
+              path:
+                type: ReplaceFullPath
+                replaceFullPath: /realms/inhouse/account
+              statusCode: 302
+      - name: keycloak
+        matches:
+          - path:
+              type: PathPrefix
+              value: /

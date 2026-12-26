@@ -1,0 +1,10 @@
+fe:
+  source:
+    repository: https://github.com/SystemConsultantGroup/scg-url-shortener-frontend.git
+    revision: d27fac3eff44424e5d2f16c99e07e834ee465c04
+  image: docker.io/scgskku/shortener-fe-prod@sha256:5d360b176f418ba0a2f68742163e1922ba3b970e9f885dddf8bc2cbc2917160a
+api:
+  source:
+    repository: https://github.com/SystemConsultantGroup/scg-url-shortener-backend.git
+    revision: 8b4b0c958e213666d978e4fd9cdacf0efde259df
+  image: docker.io/scgskku/shortener-api-prod@sha256:d8f3b1c65b07a8c1c82a33b73dade0e338b23a34d3d2b1b9ede4d19efad41250

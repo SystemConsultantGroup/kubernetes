@@ -1,0 +1,9 @@
+web:
+  deploymentStrategy: Recreate
+  replicas: 1
+  http:
+    port: 8091
+    domain: undergrad.icc.skku.ac.kr
+  readinessProbe:
+    tcpSocket:
+      port: http

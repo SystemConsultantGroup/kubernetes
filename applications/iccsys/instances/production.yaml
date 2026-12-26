@@ -1,0 +1,5 @@
+web:
+  source:
+    repository: https://github.com/SystemConsultantGroup/iccsys-new.git
+    revision: 278619029f059869ad6470937d68f4e23ae19716
+  image: docker.io/scgskku/iccsys-prod@sha256:f1699742fd74936a1c46f3b4ae23d7040008dbf8bbc91a1ecc845fba4e82606f
