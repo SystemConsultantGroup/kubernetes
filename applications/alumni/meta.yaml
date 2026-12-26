@@ -1,7 +1,7 @@
 user:
   http:
     port: 3000
-    domain: test.alumni.scg.skku.ac.kr
+    domain: alumni.scg.skku.ac.kr
   resources:
     requests:
       cpu: 100m
@@ -14,7 +14,7 @@ user:
 admin:
   http:
     port: 3000
-    domain: admin.test.alumni.scg.skku.ac.kr
+    domain: admin.alumni.scg.skku.ac.kr
   resources:
     requests:
       cpu: 100m
@@ -28,7 +28,7 @@ be:
   deploymentStrategy: Recreate
   http:
     port: 8000
-    domain: api.test.alumni.scg.skku.ac.kr
+    domain: api.alumni.scg.skku.ac.kr
   env:
     - name: JAVA_TOOL_OPTIONS
       value: "-Xms128m -Xmx512m"
@@ -74,10 +74,28 @@ be:
           name: alumni-be-environment
           key: SPRING_DATA_REDIS_PASSWORD
           optional: false
+    - name: FIREBASE_CREDENTIALS
+      valueFrom:
+        secretKeyRef:
+          name: alumni-be-environment
+          key: FIREBASE_CREDENTIALS
+          optional: false
+    - name: MAIL_USERNAME
+      valueFrom:
+        secretKeyRef:
+          name: alumni-be-environment
+          key: MAIL_USERNAME
+          optional: false
+    - name: MAIL_PASSWORD
+      valueFrom:
+        secretKeyRef:
+          name: alumni-be-environment
+          key: MAIL_PASSWORD
+          optional: false
     - name: SPRING_PROFILES_ACTIVE
-      value: prod,platform
+      value: prod
     - name: DB_HOST
-      value: alumni-haproxy.mysql
+      value: mysql-scg.scg.skku.ac.kr
     - name: DB_PORT
       value: "3306"
     - name: REDIS_HOST
@@ -92,8 +110,12 @@ be:
           optional: false
     - name: MINIO_BUCKET
       value: skku-alumni-prod
-    - name: FIREBASE_CREDENTIALS
-      value: ""
+    - name: MAIL_HOST
+      value: mail.scg.skku.ac.kr
+    - name: AUTH_ACCESS_TOKEN_TTL
+      value: 2h
+    - name: AUTH_REFRESH_TOKEN_TTL
+      value: 7d
   resources:
     requests:
       cpu: 250m

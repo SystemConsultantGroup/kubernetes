@@ -335,10 +335,10 @@ for kind in HTTPRoute ListenerSet Certificate; do
   [[ $(KIND="$kind" yq eval-all '[select(.kind == strenv(KIND))] | length' "$alumni_public_render") == 3 ]]
 done
 [[ $(yq eval-all -rN 'select(.kind == "Certificate") | .spec.issuerRef.name' "$alumni_public_render" | sort -u) == zerossl-bindizr ]]
-for hostname in test.alumni.scg.skku.ac.kr admin.test.alumni.scg.skku.ac.kr api.test.alumni.scg.skku.ac.kr; do
+for hostname in alumni.scg.skku.ac.kr admin.alumni.scg.skku.ac.kr api.alumni.scg.skku.ac.kr; do
   [[ $(ALUMNI_DOMAIN="$hostname" yq eval-all -rN 'select(.kind == "HTTPRoute" and .spec.hostnames[0] == strenv(ALUMNI_DOMAIN)) | .spec.hostnames[0]' "$alumni_public_render") == "$hostname" ]]
 done
-[[ $(yq eval-all -rN 'select(.kind == "Deployment" and .metadata.name == "alumni-be") | .spec.template.spec.containers[0].env[] | select(.name == "SPRING_PROFILES_ACTIVE") | .value' "$alumni_public_render") == prod,platform ]]
+[[ $(yq eval-all -rN 'select(.kind == "Deployment" and .metadata.name == "alumni-be") | .spec.template.spec.containers[0].env[] | select(.name == "SPRING_PROFILES_ACTIVE") | .value' "$alumni_public_render") == prod ]]
 
 for application_directory in applications/*; do
   [[ -d $application_directory ]] || continue

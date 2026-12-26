@@ -1,39 +1,43 @@
 # Alumni platform access
 
-**These `test` hostnames are for production.** `alumni-production`
-uses `alumni_prod` and the `skku-alumni-prod` bucket. Changing DNS neither
-isolates test data nor migrates legacy production data.
+`alumni-production` serves the production Alumni hostnames using the legacy
+MySQL database (`mysql-scg.scg.skku.ac.kr:3306/skku_alumni`), the in-cluster
+[Alumni storage](../alumni-storage/README.md) Redis instance, and the
+Cloudflare R2 `skku-alumni-prod` bucket.
 
 | Workload | HTTPS hostname |
 | --- | --- |
-| user | test.alumni.scg.skku.ac.kr |
-| admin | admin.test.alumni.scg.skku.ac.kr |
-| be | api.test.alumni.scg.skku.ac.kr |
+| user | alumni.scg.skku.ac.kr |
+| admin | admin.alumni.scg.skku.ac.kr |
+| be | api.alumni.scg.skku.ac.kr |
 
 ## Application updates
 
-The [backend configuration](meta.yaml) activates `prod,platform` and uses
+The [backend configuration](meta.yaml) activates `prod` and uses
 `Recreate`. Allow for downtime during backend updates. Keep the existing
 authentication cookie names compatible across releases.
 
 Set the frontend repository variable `PLATFORM_NEXT_PUBLIC_API_BASE_URL` to
-`https://api.test.alumni.scg.skku.ac.kr`. If it changes, rebuild both frontends
-through a push to `main` and verify `user` and `admin` in the
-[production lock](instances/production.yaml).
+`https://api.alumni.scg.skku.ac.kr`. Because `skku-alumni-frontend` is private,
+rebuild both frontends via `workflow_dispatch` on `platform.yaml` and update
+`user` and `admin` in the [production lock](instances/production.yaml).
 
 ## Backend credentials
 
-Before startup, have an authorized maintainer set all eight keys in Vault at
+Before startup, have an authorized maintainer set all eleven keys in Vault at
 `kv/applications/alumni/production/be`:
 
-- `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD`: use an application account on
-  `alumni-haproxy.mysql:3306` with Flyway permissions scoped to `alumni_prod`.
+- `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD`: the `skku_alumni` account on
+  `mysql-scg.scg.skku.ac.kr:3306` (until the MySQL cutover to
+  `alumni-haproxy.mysql`).
 - `AUTH_JWT_SECRET`: the backend signing secret.
 - `SPRING_DATA_REDIS_PASSWORD`: must match `REDIS_PASSWORD` for
   [Alumni storage](../alumni-storage/README.md).
-- `MINIO_ENDPOINT`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`: use the S3 API
-  endpoint and the [upload account](../alumni-storage/README.md#upload-account),
-  not the database backup credentials.
+- `MINIO_ENDPOINT`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`: the Cloudflare R2
+  S3 endpoint and bucket-scoped credentials for `skku-alumni-prod`, not the
+  database backup credentials.
+- `FIREBASE_CREDENTIALS`: Firebase service account JSON for `skku-alumni-37619`.
+- `MAIL_USERNAME`, `MAIL_PASSWORD`: SMTP credentials for `mail.scg.skku.ac.kr`.
 
 ## DNS and TLS
 
