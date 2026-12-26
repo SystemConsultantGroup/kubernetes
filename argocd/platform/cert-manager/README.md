@@ -19,9 +19,8 @@ DNS-01 works before traffic moves. It does not change address records.
 The [Bindizr issuer](manifests/bindizr-issuer.yaml) uses the shared
 `platform-acme` key for the two direct zones and the exact delegated CSE and
 Exhibition hostnames. Only the delegated-hostname solver follows a challenge
-CNAME. The three exact Alumni
-matches still take priority over zone matches and use `alumni-acme`. A solver
-selector chooses a key; only the key's Bindizr grants authorize updates.
+CNAME. A solver selector chooses a key; only the key's Bindizr grants authorize
+updates.
 
 ### Authorize a hostname
 
@@ -39,8 +38,8 @@ zone, and authorize only that exact target. Do not assume the target name.
 A Bindizr administrator checks `bindizr role grants platform-acme` and grants
 only the approved challenge TXT name. Record every approved grant in
 [`platform-acme-grants.yaml`](platform-acme-grants.yaml); repository checks
-reject any managed `zerossl-bindizr` hostname (outside Alumni's dedicated
-solver) missing from that file. Compare Git against the live role with:
+reject any managed `zerossl-bindizr` hostname missing from that file. Compare
+Git against the live role with:
 
 ```bash
 diff -u \
@@ -75,16 +74,14 @@ subtree patterns, not `_acme-challenge.*`. No zone transfer is required.
 ### One-time key setup
 
 Prepare the platform key and Vault access **before merging the zone solver**.
-Do not recreate the Alumni key on an existing installation. For recovery,
-restore the original key and grants where possible.
+For recovery, restore the original key and grants where possible.
 
 | Bindizr role and key | Vault property | Secret in `cert-manager` |
 | --- | --- | --- |
 | `platform-acme` | `PLATFORM_TSIG_SECRET` | `platform-rfc2136` |
-| `alumni-acme` | `TSIG_SECRET` | `bindizr-rfc2136` |
 
-Check existing names before running or retrying. Create a role and matching
-key once per row, not once per application. The last command reveals the key;
+Check existing names before running or retrying. Create the role and matching
+key once, not once per application. The last command reveals the key;
 transfer it privately to Vault, never to Git, a PR, or chat.
 
 ```bash
@@ -95,19 +92,9 @@ kubectl --context admin@scg exec -n bindizr deploy/bindizr -- \
   bindizr tsig-key create "$role" --role "$role" --algorithm hmac-sha256
 ```
 
-Patch only the matching property at `kv/platform/cert-manager/bindizr`.
-Preserve the other key. Store the generated base64 value unchanged; External
-Secrets handles Kubernetes Secret encoding. Grant the approved challenge
-names separately. To reconstruct Alumni, use `alumni-acme` for the role and
-key and grant only the three names in its exact selector:
-
-```bash
-for pattern in _acme-challenge.test.alumni _acme-challenge.admin.test.alumni _acme-challenge.api.test.alumni; do
-  kubectl --context admin@scg exec -n bindizr deploy/bindizr -- \
-    bindizr role grant alumni-acme --zone scg.skku.ac.kr \
-    --actions record:read,record:create,record:delete --pattern "$pattern" --types TXT
-done
-```
+Set `PLATFORM_TSIG_SECRET` at `kv/platform/cert-manager/bindizr`. Store the
+generated base64 value unchanged; External Secrets handles Kubernetes Secret
+encoding. Grant each approved challenge name separately.
 
 ### Vault access
 

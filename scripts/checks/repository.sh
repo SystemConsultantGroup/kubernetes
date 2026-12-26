@@ -73,14 +73,13 @@ cert_manager_manifests="$TEMPORARY_DIRECTORY/argocd-platform-cert-manager-manife
 bindizr_issuer='select(.kind == "ClusterIssuer" and .metadata.name == "zerossl-bindizr")'
 [[ $(yq eval-all -rN "$bindizr_issuer | .spec.acme.solvers[0].dns01.rfc2136.nameserver" "$cert_manager_manifests") == bindizr-dns.bindizr.svc.cluster.local:53 ]]
 [[ $(yq eval-all -rN "$bindizr_issuer | .spec.acme.solvers[0].dns01.rfc2136.protocol" "$cert_manager_manifests") == TCP ]]
-[[ $(yq eval-all -rN "$bindizr_issuer | .spec.acme.solvers[0].dns01.rfc2136.tsigKeyName" "$cert_manager_manifests") == alumni-acme ]]
-[[ $(yq eval-all -rN "$bindizr_issuer | .spec.acme.solvers[0].selector.dnsNames | length" "$cert_manager_manifests") == 3 ]]
-[[ $(yq eval-all -rN "$bindizr_issuer | .spec.acme.solvers[1].selector.dnsNames[]" "$cert_manager_manifests" | sort) == $'cssys.cs.skku.ac.kr\neeegrd.skku.edu' ]]
-[[ $(yq eval-all -rN "$bindizr_issuer | .spec.acme.solvers[1].dns01.cnameStrategy" "$cert_manager_manifests") == Follow ]]
+[[ $(yq eval-all -rN "$bindizr_issuer | .spec.acme.solvers[0].selector.dnsNames[]" "$cert_manager_manifests" | sort) == $'cssys.cs.skku.ac.kr\neeegrd.skku.edu' ]]
+[[ $(yq eval-all -rN "$bindizr_issuer | .spec.acme.solvers[0].dns01.cnameStrategy" "$cert_manager_manifests") == Follow ]]
+[[ $(yq eval-all -rN "$bindizr_issuer | .spec.acme.solvers[0].dns01.rfc2136.tsigKeyName" "$cert_manager_manifests") == platform-acme ]]
 [[ $(yq eval-all -rN "$bindizr_issuer | .spec.acme.solvers[1].dns01.rfc2136.tsigKeyName" "$cert_manager_manifests") == platform-acme ]]
 [[ $(yq eval-all -rN "$bindizr_issuer | .spec.acme.disableAccountKeyGeneration" "$cert_manager_manifests") == true ]]
 [[ $(yq eval-all -rN "$bindizr_issuer | .spec.acme.privateKeySecretRef.name" "$cert_manager_manifests") == zerossl-cloudflare-account ]]
-[[ $(yq eval-all -rN 'select(.kind == "ExternalSecret" and .metadata.name == "bindizr-rfc2136") | .spec.data[0].remoteRef.key' "$cert_manager_manifests") == platform/cert-manager/bindizr ]]
+[[ $(yq eval-all -rN 'select(.kind == "ExternalSecret" and .metadata.name == "platform-rfc2136") | .spec.data[0].remoteRef.key' "$cert_manager_manifests") == platform/cert-manager/bindizr ]]
 [[ $(yq eval-all -rN 'select(.kind == "SecretStore" and .metadata.name == "cert-manager-dns") | .spec.provider.vault.auth.kubernetes.role' "$cert_manager_manifests") == cert-manager-dns ]]
 
 monitoring_chart="$TEMPORARY_DIRECTORY/monitoring-chart.yaml"
@@ -401,11 +400,9 @@ for application_directory in applications/*; do
     validate_render "$TEMPORARY_DIRECTORY/$identity.yaml" "$identity" --values "$metadata" --values "$lock" --set "_context.application=$application" --set "_context.instance.type=$instance"
     if [[ $instance == production ]]; then
       platform_acme_grants="argocd/platform/cert-manager/platform-acme-grants.yaml"
-      alumni_acme_names="$(yq eval-all -rN "$bindizr_issuer | .spec.acme.solvers[0].selector.dnsNames[]" "$cert_manager_manifests")"
       bindizr_hosts="$(yq eval-all -rN 'select(.kind == "Certificate" and .spec.issuerRef.name == "zerossl-bindizr") | .spec.dnsNames[]' "$TEMPORARY_DIRECTORY/$identity.yaml" | sort -u)"
       while IFS= read -r hostname; do
         [[ -n $hostname ]] || continue
-        grep -qxF "$hostname" <<<"$alumni_acme_names" && continue
         grant_zone="$(HOST="$hostname" yq -r '.[strenv(HOST)].zone // ""' "$platform_acme_grants")"
         grant_pattern="$(HOST="$hostname" yq -r '.[strenv(HOST)].pattern // ""' "$platform_acme_grants")"
         [[ -n $grant_zone && -n $grant_pattern && $grant_pattern != *'*'* ]] || {

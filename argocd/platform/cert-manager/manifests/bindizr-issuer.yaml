@@ -12,20 +12,6 @@ spec:
     solvers:
       - selector:
           dnsNames:
-            - test.alumni.scg.skku.ac.kr
-            - admin.test.alumni.scg.skku.ac.kr
-            - api.test.alumni.scg.skku.ac.kr
-        dns01:
-          rfc2136:
-            nameserver: bindizr-dns.bindizr.svc.cluster.local:53
-            protocol: TCP
-            tsigKeyName: alumni-acme
-            tsigAlgorithm: HMACSHA256
-            tsigSecretSecretRef:
-              name: bindizr-rfc2136
-              key: tsig-secret
-      - selector:
-          dnsNames:
             - cssys.cs.skku.ac.kr
             - eeegrd.skku.edu
         dns01:
