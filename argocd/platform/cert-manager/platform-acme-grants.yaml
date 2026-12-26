@@ -1,0 +1,36 @@
+# Expected exact TXT grants for the `platform-acme` Bindizr role.
+# Keep this file synchronized with live `bindizr role grants platform-acme`.
+# Never add wildcard patterns (`*`). Delegated names list their challenge target.
+seminar.scg.skku.ac.kr:
+  zone: scg.skku.ac.kr
+  pattern: _acme-challenge.seminar
+apply.scg.skku.ac.kr:
+  zone: scg.skku.ac.kr
+  pattern: _acme-challenge.apply
+profsystem.icc.skku.ac.kr:
+  zone: icc.skku.ac.kr
+  pattern: _acme-challenge.profsystem
+undergrad.icc.skku.ac.kr:
+  zone: icc.skku.ac.kr
+  pattern: _acme-challenge.undergrad
+skkedule.scg.skku.ac.kr:
+  zone: scg.skku.ac.kr
+  pattern: _acme-challenge.skkedule
+api.skkedule.scg.skku.ac.kr:
+  zone: scg.skku.ac.kr
+  pattern: _acme-challenge.api.skkedule
+swgp.exhb.scg.skku.ac.kr:
+  zone: scg.skku.ac.kr
+  pattern: _acme-challenge.swgp.exhb
+aiswm.exhb.scg.skku.ac.kr:
+  zone: scg.skku.ac.kr
+  pattern: _acme-challenge.aiswm.exhb
+exhibition.scg.skku.ac.kr:
+  zone: scg.skku.ac.kr
+  pattern: _acme-challenge.exhibition
+exhibition2.scg.skku.ac.kr:
+  zone: scg.skku.ac.kr
+  pattern: _acme-challenge.exhibition2
+eeegrd.skku.edu:
+  zone: scg.skku.ac.kr
+  pattern: _acme-challenge.eeegrd

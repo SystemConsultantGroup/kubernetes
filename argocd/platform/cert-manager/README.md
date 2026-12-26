@@ -37,7 +37,18 @@ For `eeegrd.skku.edu`, check the public CNAME for
 zone, and authorize only that exact target. Do not assume the target name.
 
 A Bindizr administrator checks `bindizr role grants platform-acme` and grants
-only the approved challenge TXT name. No new key, Vault entry, or issuer edit
+only the approved challenge TXT name. Record every approved grant in
+[`platform-acme-grants.yaml`](platform-acme-grants.yaml); repository checks
+reject any managed `zerossl-bindizr` hostname (outside Alumni's dedicated
+solver) missing from that file. Compare Git against the live role with:
+
+```bash
+diff -u \
+  <(yq -r 'to_entries | .[] | "\(.value.zone) \(.value.pattern)"' argocd/platform/cert-manager/platform-acme-grants.yaml | sort) \
+  <(kubectl --context admin@scg exec -n bindizr deploy/bindizr -- bindizr role grants platform-acme | awk 'NR>1 {print $3, $5}' | sort)
+```
+
+No new key, Vault entry, or issuer edit
 is needed for a hostname already covered by the shared solver.
 
 | Hostname | Grant zone | Exact TXT pattern |

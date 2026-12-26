@@ -398,6 +398,39 @@ for application_directory in applications/*; do
       exit 1
     }
     validate_render "$TEMPORARY_DIRECTORY/$identity.yaml" "$identity" --values "$metadata" --values "$lock" --set "_context.application=$application" --set "_context.instance.type=$instance"
+    if [[ $instance == production ]]; then
+      platform_acme_grants="argocd/platform/cert-manager/platform-acme-grants.yaml"
+      alumni_acme_names="$(yq eval-all -rN "$bindizr_issuer | .spec.acme.solvers[0].selector.dnsNames[]" "$cert_manager_manifests")"
+      bindizr_hosts="$(yq eval-all -rN 'select(.kind == "Certificate" and .spec.issuerRef.name == "zerossl-bindizr") | .spec.dnsNames[]' "$TEMPORARY_DIRECTORY/$identity.yaml" | sort -u)"
+      while IFS= read -r hostname; do
+        [[ -n $hostname ]] || continue
+        grep -qxF "$hostname" <<<"$alumni_acme_names" && continue
+        grant_zone="$(HOST="$hostname" yq -r '.[strenv(HOST)].zone // ""' "$platform_acme_grants")"
+        grant_pattern="$(HOST="$hostname" yq -r '.[strenv(HOST)].pattern // ""' "$platform_acme_grants")"
+        [[ -n $grant_zone && -n $grant_pattern && $grant_pattern != *'*'* ]] || {
+          echo "$identity uses zerossl-bindizr for $hostname without an exact grant entry in $platform_acme_grants" >&2
+          exit 1
+        }
+        [[ $grant_zone == scg.skku.ac.kr || $grant_zone == icc.skku.ac.kr ]] || {
+          echo "Unexpected Bindizr zone $grant_zone for $hostname in $platform_acme_grants" >&2
+          exit 1
+        }
+        for direct_zone in scg.skku.ac.kr icc.skku.ac.kr; do
+          if [[ $hostname == "$direct_zone" ]]; then
+            [[ $grant_zone == "$direct_zone" && $grant_pattern == _acme-challenge ]] || {
+              echo "Grant mismatch for apex $hostname in $platform_acme_grants" >&2
+              exit 1
+            }
+          elif [[ $hostname == *".$direct_zone" ]]; then
+            expected_pattern="_acme-challenge.${hostname%."$direct_zone"}"
+            [[ $grant_zone == "$direct_zone" && $grant_pattern == "$expected_pattern" ]] || {
+              echo "Grant mismatch for $hostname in $platform_acme_grants (expected $direct_zone / $expected_pattern)" >&2
+              exit 1
+            }
+          fi
+        done
+      done <<<"$bindizr_hosts"
+    fi
   done
   while IFS= read -r lock; do
     workload="$(basename "$(dirname "$lock")")"
