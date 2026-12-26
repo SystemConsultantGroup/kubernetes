@@ -1,0 +1,5 @@
+web:
+  source:
+    repository: https://github.com/SystemConsultantGroup/ICC-lecture-enrollment.git
+    revision: 023e9c1b23098f215d81d7645836820d2ea39b2b
+  image: docker.io/scgskku/icc-lecture-enrollment@sha256:45e909a5645296954e0d6d58c8fd4aeb0a5b220b6d0c2fc995f45f7b4de112b2

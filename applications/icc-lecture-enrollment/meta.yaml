@@ -1,0 +1,11 @@
+web:
+  deploymentStrategy: Recreate
+  replicas: 1
+  runAsUser: 1000
+  runAsGroup: 1000
+  http:
+    port: 8090
+    domain: profsystem.icc.skku.ac.kr
+  readinessProbe:
+    tcpSocket:
+      port: http
