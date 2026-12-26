@@ -112,7 +112,7 @@ jobs:
     if: needs.resolve.outputs.operation == 'set'
     runs-on: ubuntu-24.04
     outputs:
-      image: ${{ steps.image.outputs.reference }}
+      digest: ${{ steps.build.outputs.digest }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
@@ -149,11 +149,6 @@ jobs:
           subject-name: ${{ needs.resolve.outputs.image }}
           subject-digest: ${{ steps.build.outputs.digest }}
           push-to-registry: true
-      - id: image
-        env:
-          DIGEST: ${{ steps.build.outputs.digest }}
-          IMAGE: ${{ needs.resolve.outputs.image }}
-        run: echo "reference=$IMAGE@$DIGEST" >>"$GITHUB_OUTPUT"
   apply:
     needs:
       - resolve
@@ -171,7 +166,8 @@ jobs:
       - env:
           APPLICATION: ${{ inputs.application }}
           APPLY_TOKEN: ${{ steps.token.outputs.token }}
-          IMAGE: ${{ needs.publish.outputs.image }}
+          IMAGE_DIGEST: ${{ needs.publish.outputs.digest }}
+          IMAGE_REPOSITORY: ${{ needs.resolve.outputs.image }}
           INSTANCE: ${{ needs.resolve.outputs.instance }}
           OPERATION: ${{ needs.resolve.outputs.operation }}
           PULL_REQUEST: ${{ needs.resolve.outputs.pull_request }}
@@ -182,9 +178,17 @@ jobs:
           WORKLOAD: ${{ inputs.workload }}
         run: |
           set -euo pipefail
+          image=
+          if [[ $OPERATION == set ]]; then
+            [[ -n $IMAGE_DIGEST ]] || {
+              echo "Missing published image digest" >&2
+              exit 1
+            }
+            image="$IMAGE_REPOSITORY@$IMAGE_DIGEST"
+          fi
           request=$(jq -cn \
             --arg application "$APPLICATION" \
-            --arg image "$IMAGE" \
+            --arg image "$image" \
             --arg instance "$INSTANCE" \
             --arg operation "$OPERATION" \
             --arg pull_request "$PULL_REQUEST" \
