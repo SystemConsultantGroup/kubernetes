@@ -6,6 +6,8 @@ web:
   http:
     port: 8090
     domain: profsystem.icc.skku.ac.kr
+    allowCIDRs:
+      - 115.145.0.0/16
   readinessProbe:
     tcpSocket:
       port: http
