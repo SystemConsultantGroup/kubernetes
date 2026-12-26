@@ -1,8 +1,8 @@
 fe:
   source:
     repository: https://github.com/SystemConsultantGroup/room-reservation-frontend.git
-    revision: 26e9a3fe1b47895de1f33f844ac1e029b2a9efdd
-  image: docker.io/scgskku/reservation-fe-prod@sha256:d6c687b796b0e5cbbd02ba292e54b2009cd93f85c2cc02721da23750a06a8915
+    revision: 861e4a46011d3da19887170852cbce5876f7d937
+  image: docker.io/scgskku/reservation-fe-prod@sha256:cf1f2f884c126bb459b0a62fbcd802c828d4c07f5b2137ddf8f2d408016f2db0
 be:
   source:
     repository: https://github.com/SystemConsultantGroup/room-reservation-backend.git
