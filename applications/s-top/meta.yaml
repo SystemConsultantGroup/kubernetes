@@ -1,0 +1,51 @@
+frontend:
+  replicas: 1
+  http:
+    port: 3000
+    domain: s-top.cs.skku.edu
+    rules:
+      - name: api
+        matches:
+          - path:
+              type: PathPrefix
+              value: /v1
+        filters:
+          - type: URLRewrite
+            urlRewrite:
+              path:
+                type: ReplacePrefixMatch
+                replacePrefixMatch: /
+        backendRefs:
+          - name: backend
+        timeouts:
+          request: 600s
+      - name: frontend
+        matches:
+          - path:
+              type: PathPrefix
+              value: /
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
+  readinessProbe:
+    tcpSocket:
+      port: http
+backend:
+  deploymentStrategy: Recreate
+  replicas: 1
+  http:
+    port: 8000
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      memory: 1Gi
+  readinessProbe:
+    tcpSocket:
+      port: http
+    initialDelaySeconds: 20
+    periodSeconds: 10

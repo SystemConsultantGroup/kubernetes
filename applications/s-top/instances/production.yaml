@@ -1,0 +1,10 @@
+frontend:
+  source:
+    repository: https://github.com/SystemConsultantGroup/S-top-frontend.git
+    revision: 7aa51869d7276fd495197e612067823070124033
+  image: ghcr.io/systemconsultantgroup/s-top-fe@sha256:d020e3b9de6062efcf032565f2adf1a784c3e9dc884429061f3e9a5a1c4bfc31
+backend:
+  source:
+    repository: https://github.com/SystemConsultantGroup/S-top-backend.git
+    revision: d7dcda81c40e85927324471a9a0570215850a643
+  image: ghcr.io/systemconsultantgroup/s-top-be@sha256:7d92e2c107813adaa3a94e02f230ed5789d6b8cc08388ab8eeacf75252f51b53
