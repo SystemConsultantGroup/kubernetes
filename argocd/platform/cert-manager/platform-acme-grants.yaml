@@ -40,3 +40,12 @@ taghedge.scg.skku.ac.kr:
 api.taghedge.scg.skku.ac.kr:
   zone: scg.skku.ac.kr
   pattern: _acme-challenge.api.taghedge
+alumni.scg.skku.ac.kr:
+  zone: scg.skku.ac.kr
+  pattern: _acme-challenge.alumni
+admin.alumni.scg.skku.ac.kr:
+  zone: scg.skku.ac.kr
+  pattern: _acme-challenge.admin.alumni
+api.alumni.scg.skku.ac.kr:
+  zone: scg.skku.ac.kr
+  pattern: _acme-challenge.api.alumni

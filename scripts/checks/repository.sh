@@ -311,6 +311,7 @@ alumni_args=(
   --set-string _context.instance.type=production
   --set _context.secrets.enabled=true
   --set-string _context.secrets.server=https://vault.platform.scg.sh
+  --set-json '_context.productionCertificatesOnly=[]'
 )
 alumni_render="$TEMPORARY_DIRECTORY/alumni-private.yaml"
 validate_render "$alumni_render" alumni-production --values "$alumni_private_metadata" "${alumni_args[@]}"
