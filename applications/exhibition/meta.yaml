@@ -4,3 +4,33 @@ manager:
     domain: manage.exhibition.scg.sh
     allowCIDRs:
       - 115.145.150.0/24
+backend:
+  http:
+    port: 8080
+    domain: api.exhibition.scg.sh
+    rules:
+      - matches:
+          - path:
+              type: PathPrefix
+              value: /v1
+        filters:
+          - type: URLRewrite
+            urlRewrite:
+              path:
+                type: ReplacePrefixMatch
+                replacePrefixMatch: /
+        timeouts:
+          request: 600s
+frontend:
+  http:
+    port: 3000
+    domain:
+      - exhibition.scg.sh
+      - swgp.exhibition.scg.sh
+      - exhibition.scg.skku.ac.kr
+      - scg.exhibition.scg.sh
+      - exhibition2.scg.skku.ac.kr
+      - swgp.exhb.scg.skku.ac.kr
+      - aiswm.exhb.scg.skku.ac.kr
+      - eeegrd.exhibition.scg.sh
+      - eeegrd.skku.edu

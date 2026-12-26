@@ -8,7 +8,7 @@ selects the issuer per hostname and requests a certificate unless
 | Hostname | Default issuer | Platform action before merge |
 | --- | --- | --- |
 | `scg.skku.ac.kr`, `icc.skku.ac.kr`, or a subdomain of either | `zerossl-bindizr` | [Authorize the exact challenge name](#authorize-a-hostname) in its zone |
-| `cssys.cs.skku.ac.kr` only | `zerossl-bindizr` | Verify the public challenge CNAME and authorize its exact target |
+| `cssys.cs.skku.ac.kr`, `eeegrd.skku.edu` (exact names) | `zerossl-bindizr` | Verify the public challenge CNAME and authorize its exact target |
 | Other names | `zerossl-cloudflare` | Confirm the configured Cloudflare account can validate the zone |
 
 DNS-01 works before traffic moves. It does not change address records.
@@ -17,8 +17,9 @@ DNS-01 works before traffic moves. It does not change address records.
 ## DNS-01 through Bindizr
 
 The [Bindizr issuer](manifests/bindizr-issuer.yaml) uses the shared
-`platform-acme` key for the two direct zones and the exact CSE hostname.
-Only the exact CSE solver follows a challenge CNAME. The three exact Alumni
+`platform-acme` key for the two direct zones and the exact delegated CSE and
+Exhibition hostnames. Only the delegated-hostname solver follows a challenge
+CNAME. The three exact Alumni
 matches still take priority over zone matches and use `alumni-acme`. A solver
 selector chooses a key; only the key's Bindizr grants authorize updates.
 
@@ -31,6 +32,9 @@ For a direct hostname, confirm there is no intervening delegation. For
 `_acme-challenge.cssys.cs.skku.ac.kr` to
 `_acme-challenge.cssys.cs.scg.skku.ac.kr`. Grant only the target in
 `scg.skku.ac.kr`, not the original name or the whole CSE zone.
+For `eeegrd.skku.edu`, check the public CNAME for
+`_acme-challenge.eeegrd.skku.edu`, confirm its target is in a managed Bindizr
+zone, and authorize only that exact target. Do not assume the target name.
 
 A Bindizr administrator checks `bindizr role grants platform-acme` and grants
 only the approved challenge TXT name. No new key, Vault entry, or issuer edit

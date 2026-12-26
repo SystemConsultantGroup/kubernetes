@@ -3,3 +3,13 @@ manager:
     repository: https://github.com/SystemConsultantGroup/exhibition-manage.git
     revision: "5b8c4533369d4d99c48f8cebe775179676ecc3c7"
   image: ghcr.io/systemconsultantgroup/exhibition-manage@sha256:441370412dfa3a0f4ceb8674833de838c909e00af09c1b7c373fde3704a47da5
+backend:
+  source:
+    repository: https://github.com/SystemConsultantGroup/exhibition-backend.git
+    revision: "a02c4859ee7ab8ceb0732b03a4a7e0f835232cdc"
+  image: ghcr.io/systemconsultantgroup/exhibition-be@sha256:8412633449a024f18946c37323467ed5b94aed11e26cdd0858c91d4cc1d2cb02
+frontend:
+  source:
+    repository: https://github.com/SystemConsultantGroup/exhibition-frontend.git
+    revision: "338ffdcb0b7dd8637e19efad683aa27dbb06076a"
+  image: ghcr.io/systemconsultantgroup/exhibition-fe@sha256:18e5494fece44d23773d84ed5721254022858283c80655e610209e8e832a67b6

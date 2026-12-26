@@ -75,6 +75,9 @@ bindizr_issuer='select(.kind == "ClusterIssuer" and .metadata.name == "zerossl-b
 [[ $(yq eval-all -rN "$bindizr_issuer | .spec.acme.solvers[0].dns01.rfc2136.protocol" "$cert_manager_manifests") == TCP ]]
 [[ $(yq eval-all -rN "$bindizr_issuer | .spec.acme.solvers[0].dns01.rfc2136.tsigKeyName" "$cert_manager_manifests") == alumni-acme ]]
 [[ $(yq eval-all -rN "$bindizr_issuer | .spec.acme.solvers[0].selector.dnsNames | length" "$cert_manager_manifests") == 3 ]]
+[[ $(yq eval-all -rN "$bindizr_issuer | .spec.acme.solvers[1].selector.dnsNames[]" "$cert_manager_manifests" | sort) == $'cssys.cs.skku.ac.kr\neeegrd.skku.edu' ]]
+[[ $(yq eval-all -rN "$bindizr_issuer | .spec.acme.solvers[1].dns01.cnameStrategy" "$cert_manager_manifests") == Follow ]]
+[[ $(yq eval-all -rN "$bindizr_issuer | .spec.acme.solvers[1].dns01.rfc2136.tsigKeyName" "$cert_manager_manifests") == platform-acme ]]
 [[ $(yq eval-all -rN "$bindizr_issuer | .spec.acme.disableAccountKeyGeneration" "$cert_manager_manifests") == true ]]
 [[ $(yq eval-all -rN "$bindizr_issuer | .spec.acme.privateKeySecretRef.name" "$cert_manager_manifests") == zerossl-cloudflare-account ]]
 [[ $(yq eval-all -rN 'select(.kind == "ExternalSecret" and .metadata.name == "bindizr-rfc2136") | .spec.data[0].remoteRef.key' "$cert_manager_manifests") == platform/cert-manager/bindizr ]]
@@ -424,6 +427,12 @@ for application_directory in applications/*; do
 done
 
 [[ $(yq eval-all -rN 'select(.kind == "Certificate") | .spec.issuerRef.name' "$TEMPORARY_DIRECTORY/example-production.yaml" | sort -u) == zerossl-cloudflare ]]
+
+exhibition_render="$TEMPORARY_DIRECTORY/exhibition-production.yaml"
+[[ $(yq eval-all -rN 'select(.kind == "Certificate" and .spec.dnsNames[0] == "eeegrd.skku.edu") | .spec.issuerRef.name' "$exhibition_render") == zerossl-bindizr ]]
+[[ $(yq eval-all -rN 'select(.kind == "ListenerSet" and .spec.listeners[0].hostname == "eeegrd.skku.edu") | .spec.listeners[0].protocol' "$exhibition_render") == HTTPS ]]
+[[ $(yq eval-all -rN 'select(.kind == "ListenerSet" and .spec.listeners[0].hostname == "eeegrd.skku.edu") | .spec.listeners[0].port' "$exhibition_render") == 443 ]]
+[[ $(yq eval-all -rN 'select(.kind == "Certificate" and .spec.dnsNames[0] == "exhibition.scg.sh") | .spec.issuerRef.name' "$exhibition_render") == zerossl-cloudflare ]]
 
 synthetic_values="$TEMPORARY_DIRECTORY/long-names.yaml"
 cat >"$synthetic_values" <<'EOF'
