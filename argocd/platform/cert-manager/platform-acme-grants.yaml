@@ -49,3 +49,9 @@ admin.alumni.scg.skku.ac.kr:
 api.alumni.scg.skku.ac.kr:
   zone: scg.skku.ac.kr
   pattern: _acme-challenge.api.alumni
+semi.room.scg.skku.ac.kr:
+  zone: scg.skku.ac.kr
+  pattern: _acme-challenge.semi.room
+api.reservation.scg.skku.ac.kr:
+  zone: scg.skku.ac.kr
+  pattern: _acme-challenge.api.reservation
