@@ -7,9 +7,6 @@ manager:
 backend:
   runAsUser: 1000
   runAsGroup: 1000
-  readinessProbe:
-    tcpSocket:
-      port: http
   http:
     port: 8080
     domain: api.exhibition.scg.sh
@@ -29,9 +26,6 @@ backend:
 frontend:
   runAsUser: 1000
   runAsGroup: 1000
-  readinessProbe:
-    tcpSocket:
-      port: http
   http:
     port: 3000
     domain:
