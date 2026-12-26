@@ -1,0 +1,10 @@
+fe:
+  source:
+    repository: https://github.com/SystemConsultantGroup/scg-2026-frontend.git
+    revision: 3af1eea704004e0cce3ddd90ae3b8dcb6d597e24
+  image: docker.io/scgskku/scg-home-fe-prod@sha256:94913ce8d11ef5ada4598e0664d6e6ccb6afd801288c395cde9eabad9da13554
+be:
+  source:
+    repository: https://github.com/SystemConsultantGroup/SCG-new-2022.git
+    revision: 9537a1738d2807f1ea24e6aa567e6969940c96a3
+  image: ghcr.io/systemconsultantgroup/scg-homepage-be@sha256:236f03802b0241fe911c8fde4f216460391535a6a5c79c1008c9b7de4dab5067

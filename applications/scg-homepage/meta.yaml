@@ -1,0 +1,159 @@
+fe:
+  replicas: 1
+  runAsUser: 1000
+  runAsGroup: 1000
+  env:
+    - name: NODE_ENV
+      value: production
+    - name: HOME
+      value: /tmp
+    - name: CURRENT_MEMBERS_PHOTO_ORIGIN
+      value: https://pub-a70fd223261343af8b4da8fd7841134d.r2.dev
+  http:
+    port: 3000
+    domain: scg.skku.ac.kr
+    rules:
+      - name: seminar-redirect
+        matches:
+          - path:
+              type: PathPrefix
+              value: /seminar
+        filters:
+          - type: RequestRedirect
+            requestRedirect:
+              scheme: https
+              hostname: seminar.scg.skku.ac.kr
+              path:
+                type: ReplaceFullPath
+                replaceFullPath: /
+              statusCode: 308
+      - name: frontend
+        matches:
+          - path:
+              type: PathPrefix
+              value: /
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 768Mi
+  readinessProbe:
+    httpGet:
+      path: /
+      port: http
+    initialDelaySeconds: 10
+    periodSeconds: 10
+be:
+  replicas: 1
+  deploymentStrategy: Recreate
+  http:
+    port: 8000
+    domain: be.scg.skku.ac.kr
+    productionOnly: true
+    rules:
+      - name: api
+        matches:
+          - path:
+              type: PathPrefix
+              value: /
+        filters:
+          - type: CORS
+            cors:
+              allowOrigins:
+                - https://scg.skku.ac.kr
+              allowCredentials: true
+              allowMethods:
+                - GET
+                - PUT
+                - POST
+                - DELETE
+                - PATCH
+                - OPTIONS
+              allowHeaders:
+                - DNT
+                - Keep-Alive
+                - User-Agent
+                - X-Requested-With
+                - If-Modified-Since
+                - Cache-Control
+                - Content-Type
+                - Range
+                - Authorization
+              maxAge: 1728000
+  env:
+    - name: NODE_ENV
+      value: production
+    - name: TZ
+      value: Asia/Seoul
+    - name: APP_ENV
+      value: production
+    - name: APP_PORT
+      value: "8000"
+    - name: APP_DOMAIN
+      value: https://scg.skku.ac.kr
+    - name: DB_HOST
+      value: db.scg.skku.ac.kr
+    - name: DB_PORT
+      value: "33306"
+    - name: DB_NAME
+      value: pro_scg_new_2022_v2
+    - name: SCG_ORGANIZATION_ID
+      value: "39462049"
+    - name: MINIO_END_POINT
+      value: 6c3929c273246f2321a61fae0c47623a.r2.cloudflarestorage.com
+    - name: MINIO_PORT
+      value: "443"
+    - name: MINIO_REGION
+      value: us-east-1
+    - name: MINIO_BUCKET_NAME
+      value: scg-homepage-prod
+    - name: PHOTO_PUBLIC_URL
+      value: https://pub-a70fd223261343af8b4da8fd7841134d.r2.dev
+    - name: DB_USERNAME
+      valueFrom:
+        secretKeyRef:
+          name: scg-homepage-be-environment
+          key: DB_USERNAME
+          optional: false
+    - name: DB_PASSWORD
+      valueFrom:
+        secretKeyRef:
+          name: scg-homepage-be-environment
+          key: DB_PASSWORD
+          optional: false
+    - name: MINIO_ACCESS_KEY
+      valueFrom:
+        secretKeyRef:
+          name: scg-homepage-be-environment
+          key: MINIO_ACCESS_KEY
+          optional: false
+    - name: MINIO_SECRET_KEY
+      valueFrom:
+        secretKeyRef:
+          name: scg-homepage-be-environment
+          key: MINIO_SECRET_KEY
+          optional: false
+    - name: SENTRY_DSN
+      valueFrom:
+        secretKeyRef:
+          name: scg-homepage-be-environment
+          key: SENTRY_DSN
+          optional: false
+    - name: ADMIN_SESSION_SECRET
+      valueFrom:
+        secretKeyRef:
+          name: scg-homepage-be-environment
+          key: ADMIN_SESSION_SECRET
+          optional: false
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
+  readinessProbe:
+    tcpSocket:
+      port: http
+    initialDelaySeconds: 10
+    periodSeconds: 10
