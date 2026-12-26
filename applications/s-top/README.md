@@ -36,7 +36,5 @@ workflow on pushes to `main`:
 `s-top.cs.skku.edu` terminates TLS on the public Gateway using
 `zerossl-bindizr` through the public CNAME from
 `_acme-challenge.s-top.cs.skku.edu` to `_acme-challenge.s-top.cs.scg.skku.ac.kr`.
-Authorize `_acme-challenge.s-top.cs` on `platform-acme` in `scg.skku.ac.kr` and
-verify the pre-issued Certificate is Ready before removing `s-top` from
-`productionCertificatesOnly` in
-[`argocd/charts/application/values.yaml`](../../argocd/charts/application/values.yaml).
+Authorize `_acme-challenge.s-top.cs` on `platform-acme` in `scg.skku.ac.kr` for
+certificate issuance.
