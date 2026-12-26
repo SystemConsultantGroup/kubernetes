@@ -37,7 +37,7 @@ fe:
       cpu: 100m
       memory: 256Mi
     limits:
-      memory: 768Mi
+      memory: 1Gi
   readinessProbe:
     httpGet:
       path: /
@@ -84,6 +84,10 @@ be:
   env:
     - name: NODE_ENV
       value: production
+    - name: NODE_OPTIONS
+      value: --max-old-space-size=512
+    - name: ADMIN_JS_SKIP_BUNDLE
+      value: "true"
     - name: TZ
       value: Asia/Seoul
     - name: APP_ENV
