@@ -1,7 +1,6 @@
 # Platform defaults; instance identity and Vault settings are supplied by Argo CD.
 _context:
-  productionCertificatesOnly:
-    - icc-lecture-enrollment
+  productionCertificatesOnly: []
   htmlInjector:
     wasm:
       url: https://raw.githubusercontent.com/SystemConsultantGroup/kubernetes/main/argocd/charts/application/files/envoy_html_injector.wasm
