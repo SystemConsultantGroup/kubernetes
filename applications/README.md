@@ -16,8 +16,12 @@ Argo CD also removes resources deleted from Git. Never commit credentials.
 Start here unless you need resources the
 [shared chart](../argocd/charts/application/README.md#workload-fields) doesn't support.
 
-1. Choose lowercase DNS-style application and workload names. Leave room for
-   instance suffixes: each [generated name](../argocd/charts/application/README.md#naming-model)
+1. Choose lowercase DNS-style application and workload names (prefer concise
+   role names such as `be` and `fe`, without environment suffixes like `-prod`).
+   Match new source repositories and GHCR image names to
+   `<application>-<workload>` (or `<application>` for single-workload apps).
+   Leave room for instance suffixes: each
+   [generated name](../argocd/charts/application/README.md#naming-model)
    for an Application and namespace must fit 63 characters.
 1. Define each workload in `meta.yaml`. Put `source` and `image` only in the
    instance files (locks).

@@ -22,8 +22,6 @@ Set all six keys in Vault at `kv/applications/scg-homepage/production/be`:
 
 ## Image updates
 
-Both `SCG-new-2022` and `scg-2026-frontend` are private repositories.
-`SCG-new-2022` publishes clean, secret-free images to
-`ghcr.io/systemconsultantgroup/scg-homepage-be` and uploads a `platform-lock-be`
-artifact on pushes to `main`. Update [instances/production.yaml](instances/production.yaml)
-via pull request.
+`scg-homepage-be` is public and delivers attested GHCR images automatically via
+`build-image.yaml` on pushes to `main`. `scg-2026-frontend` is private; update
+`fe` in [instances/production.yaml](instances/production.yaml) via pull request.
