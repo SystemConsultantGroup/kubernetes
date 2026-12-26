@@ -1,4 +1,6 @@
 web:
+  # In-memory express-session store; must stay single-replica.
+  replicas: 1
   deploymentStrategy: Recreate
   env:
     - name: NODE_ENV
