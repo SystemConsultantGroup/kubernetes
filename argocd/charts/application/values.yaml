@@ -2,6 +2,7 @@
 _context:
   productionCertificatesOnly:
     - iccsys
+    - s-top
   htmlInjector:
     wasm:
       url: https://raw.githubusercontent.com/SystemConsultantGroup/kubernetes/main/argocd/charts/application/files/envoy_html_injector.wasm

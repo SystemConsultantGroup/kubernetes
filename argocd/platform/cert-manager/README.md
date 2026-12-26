@@ -8,7 +8,7 @@ selects the issuer per hostname and requests a certificate unless
 | Hostname | Default issuer | Platform action before merge |
 | --- | --- | --- |
 | `scg.skku.ac.kr`, `icc.skku.ac.kr`, or a subdomain of either | `zerossl-bindizr` | [Authorize the exact challenge name](#authorize-a-hostname) in its zone |
-| `cssys.cs.skku.ac.kr`, `eeegrd.skku.edu` (exact names) | `zerossl-bindizr` | Verify the public challenge CNAME and authorize its exact target |
+| `cssys.cs.skku.ac.kr`, `eeegrd.skku.edu`, `s-top.cs.skku.edu` (exact names) | `zerossl-bindizr` | Verify the public challenge CNAME and authorize its exact target |
 | Other names | `zerossl-cloudflare` | Confirm the configured Cloudflare account can validate the zone |
 
 DNS-01 works before traffic moves. It does not change address records.
@@ -17,10 +17,10 @@ DNS-01 works before traffic moves. It does not change address records.
 ## DNS-01 through Bindizr
 
 The [Bindizr issuer](manifests/bindizr-issuer.yaml) uses the shared
-`platform-acme` key for the two direct zones and the exact delegated CSE and
-Exhibition hostnames. Only the delegated-hostname solver follows a challenge
-CNAME. A solver selector chooses a key; only the key's Bindizr grants authorize
-updates.
+`platform-acme` key for the two direct zones and the exact delegated CSE,
+Exhibition, and S-TOP hostnames. Only the delegated-hostname solver follows a
+challenge CNAME. A solver selector chooses a key; only the key's Bindizr grants
+authorize updates.
 
 ### Authorize a hostname
 
@@ -34,6 +34,10 @@ For a direct hostname, confirm there is no intervening delegation. For
 For `eeegrd.skku.edu`, check the public CNAME for
 `_acme-challenge.eeegrd.skku.edu`, confirm its target is in a managed Bindizr
 zone, and authorize only that exact target. Do not assume the target name.
+For `s-top.cs.skku.edu`, confirm the public CNAME from
+`_acme-challenge.s-top.cs.skku.edu` to
+`_acme-challenge.s-top.cs.scg.skku.ac.kr` and authorize only that target in
+`scg.skku.ac.kr`.
 
 A Bindizr administrator checks `bindizr role grants platform-acme` and grants
 only the approved challenge TXT name. Record every approved grant in
@@ -54,6 +58,7 @@ is needed for a hostname already covered by the shared solver.
 | --- | --- | --- |
 | `profsystem.icc.skku.ac.kr` | `icc.skku.ac.kr` | `_acme-challenge.profsystem` |
 | `cssys.cs.skku.ac.kr` | `scg.skku.ac.kr` | `_acme-challenge.cssys.cs` |
+| `s-top.cs.skku.edu` | `scg.skku.ac.kr` | `_acme-challenge.s-top.cs` |
 
 For `seminar.scg.skku.ac.kr`:
 

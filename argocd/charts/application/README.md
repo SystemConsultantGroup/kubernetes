@@ -238,8 +238,8 @@ Each domain gets a ListenerSet and HTTPRoute on the public Gateway.
 
 Leave `http.certificateIssuer` unset for automatic selection per hostname,
 even when one workload serves multiple zones. `scg.skku.ac.kr`,
-`icc.skku.ac.kr`, their subdomains, and the exact names `cssys.cs.skku.ac.kr`
-and `eeegrd.skku.edu` use `zerossl-bindizr`. Other names default to
+`icc.skku.ac.kr`, their subdomains, and the exact names `cssys.cs.skku.ac.kr`,
+`eeegrd.skku.edu`, and `s-top.cs.skku.edu` use `zerossl-bindizr`. Other names default to
 `zerossl-cloudflare`. A value explicitly set on the workload overrides these
 defaults for all its non-external production domains.
 

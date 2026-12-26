@@ -73,7 +73,7 @@ cert_manager_manifests="$TEMPORARY_DIRECTORY/argocd-platform-cert-manager-manife
 bindizr_issuer='select(.kind == "ClusterIssuer" and .metadata.name == "zerossl-bindizr")'
 [[ $(yq eval-all -rN "$bindizr_issuer | .spec.acme.solvers[0].dns01.rfc2136.nameserver" "$cert_manager_manifests") == bindizr-dns.bindizr.svc.cluster.local:53 ]]
 [[ $(yq eval-all -rN "$bindizr_issuer | .spec.acme.solvers[0].dns01.rfc2136.protocol" "$cert_manager_manifests") == TCP ]]
-[[ $(yq eval-all -rN "$bindizr_issuer | .spec.acme.solvers[0].selector.dnsNames[]" "$cert_manager_manifests" | sort) == $'cssys.cs.skku.ac.kr\neeegrd.skku.edu' ]]
+[[ $(yq eval-all -rN "$bindizr_issuer | .spec.acme.solvers[0].selector.dnsNames[]" "$cert_manager_manifests" | sort) == $'cssys.cs.skku.ac.kr\neeegrd.skku.edu\ns-top.cs.skku.edu' ]]
 [[ $(yq eval-all -rN "$bindizr_issuer | .spec.acme.solvers[0].dns01.cnameStrategy" "$cert_manager_manifests") == Follow ]]
 [[ $(yq eval-all -rN "$bindizr_issuer | .spec.acme.solvers[0].dns01.rfc2136.tsigKeyName" "$cert_manager_manifests") == platform-acme ]]
 [[ $(yq eval-all -rN "$bindizr_issuer | .spec.acme.solvers[1].dns01.rfc2136.tsigKeyName" "$cert_manager_manifests") == platform-acme ]]

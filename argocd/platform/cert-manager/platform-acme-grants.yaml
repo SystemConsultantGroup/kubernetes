@@ -55,3 +55,6 @@ semi.room.scg.skku.ac.kr:
 api.reservation.scg.skku.ac.kr:
   zone: scg.skku.ac.kr
   pattern: _acme-challenge.api.reservation
+s-top.cs.skku.edu:
+  zone: scg.skku.ac.kr
+  pattern: _acme-challenge.s-top.cs

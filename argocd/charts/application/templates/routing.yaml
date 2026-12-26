@@ -103,7 +103,7 @@ spec:
   {{- end }}
   {{- if not $external }}
   {{- $certificateCount = add $certificateCount 1 -}}
-  {{- $bindizr := or (eq $hostname "scg.skku.ac.kr") (hasSuffix ".scg.skku.ac.kr" $hostname) (eq $hostname "icc.skku.ac.kr") (hasSuffix ".icc.skku.ac.kr" $hostname) (eq $hostname "cssys.cs.skku.ac.kr") (eq $hostname "eeegrd.skku.edu") }}
+  {{- $bindizr := or (eq $hostname "scg.skku.ac.kr") (hasSuffix ".scg.skku.ac.kr" $hostname) (eq $hostname "icc.skku.ac.kr") (hasSuffix ".icc.skku.ac.kr" $hostname) (eq $hostname "cssys.cs.skku.ac.kr") (eq $hostname "eeegrd.skku.edu") (eq $hostname "s-top.cs.skku.edu") }}
   {{- $defaultIssuer := ternary "zerossl-bindizr" "zerossl-cloudflare" $bindizr }}
 ---
 apiVersion: cert-manager.io/v1
