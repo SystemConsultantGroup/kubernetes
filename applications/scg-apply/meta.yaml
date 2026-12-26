@@ -1,4 +1,7 @@
 fe:
+  env:
+    - name: INTERNAL_API_URL
+      value: http://scg-apply-be
   replicas: 1
   runAsUser: 1000
   runAsGroup: 1000
