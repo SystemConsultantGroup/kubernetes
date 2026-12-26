@@ -1,0 +1,43 @@
+fe:
+  replicas: 1
+  runAsUser: 1000
+  runAsGroup: 1000
+  env:
+    - name: HOME
+      value: /tmp
+  http:
+    port: 3000
+    domain: taghedge.scg.skku.ac.kr
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
+  readinessProbe:
+    tcpSocket:
+      port: http
+be:
+  replicas: 1
+  deploymentStrategy: Recreate
+  runAsUser: 100
+  runAsGroup: 101
+  http:
+    port: 8080
+    domain: api.taghedge.scg.skku.ac.kr
+    productionOnly: true
+  env:
+    - name: JAVA_TOOL_OPTIONS
+      value: "-Xms128m -Xmx512m"
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      memory: 1Gi
+  readinessProbe:
+    httpGet:
+      path: /
+      port: http
+    initialDelaySeconds: 20
+    periodSeconds: 10

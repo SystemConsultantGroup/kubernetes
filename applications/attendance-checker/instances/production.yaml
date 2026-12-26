@@ -1,0 +1,10 @@
+fe:
+  source:
+    repository: https://github.com/SystemConsultantGroup/attendance-checker-fe-prod.git
+    revision: 9e172e9d439d320c589642f3ec8d22f527c23ada
+  image: docker.io/scgskku/attendance-checker-fe-prod@sha256:2de48f0befe2ee439d0199603d4bf5108f218c2e65938949e45dc46e6f3816cc
+be:
+  source:
+    repository: https://github.com/SystemConsultantGroup/attendance-checker-be-prod.git
+    revision: bf1beb2b1d9953af4cfdd5bb1740db46f030651d
+  image: docker.io/scgskku/attendance-checker-be-prod@sha256:5cfa9be4953a992ced87b8595144a0dbb015f95a6ac0632b7e5c119748fb0828
