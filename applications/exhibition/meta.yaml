@@ -43,5 +43,4 @@ frontend:
       - swgp.exhb.scg.skku.ac.kr
       - aiswm.exhb.scg.skku.ac.kr
       - eeegrd.exhibition.scg.sh
-      - name: eeegrd.skku.edu
-        external: true
+      - eeegrd.skku.edu

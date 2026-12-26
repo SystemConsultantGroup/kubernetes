@@ -27,6 +27,7 @@ spec:
       - selector:
           dnsNames:
             - cssys.cs.skku.ac.kr
+            - eeegrd.skku.edu
         dns01:
           cnameStrategy: Follow
           rfc2136:
