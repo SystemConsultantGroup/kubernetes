@@ -5,8 +5,6 @@ manager:
     allowCIDRs:
       - 115.145.150.0/24
 backend:
-  runAsUser: 1000
-  runAsGroup: 1000
   http:
     port: 8080
     domain: api.exhibition.scg.sh
@@ -24,8 +22,6 @@ backend:
         timeouts:
           request: 600s
 frontend:
-  runAsUser: 1000
-  runAsGroup: 1000
   http:
     port: 3000
     domain:
