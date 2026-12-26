@@ -1,7 +1,6 @@
 # Overrides for the published chart docker.io/kweonminsung/bindizr-chart.
 # Resource names become bindizr, bindizr-api, bindizr-dns, bindizr-bind9, bindizr-ui.
 fullnameOverride: bindizr
-
 bindizr:
   database:
     type: mysql
@@ -11,14 +10,12 @@ bindizr:
   podSecurityContext:
     seccompProfile:
       type: RuntimeDefault
-
 # The web UI is the public entry (manifests/route.yaml); it relays to the API
 # in-cluster. Its settings live in the pod's own SQLite file with no volume.
 bindizrUi:
   enabled: true
   image:
     tag: "0.1.0-rc.2"
-
 bind9:
   # bind9.service.type stays LoadBalancer (chart default); Cilium LB IPAM
   # assigns the address from manifests/lb-ip-pool.yaml, shared with the
