@@ -6,5 +6,5 @@ fe:
 be:
   source:
     repository: https://github.com/SystemConsultantGroup/scg-homepage-be.git
-    revision: "ec54f8f3cc28309cefb80c95fd7d66cd758b68db"
-  image: ghcr.io/systemconsultantgroup/scg-homepage-be@sha256:dd1446a5b273b739299117f1f95305d7384b26e3da30d677ce39c7acefb3bf03
+    revision: "046579072a1580d48ae003420724f661d56eabda"
+  image: ghcr.io/systemconsultantgroup/scg-homepage-be@sha256:bebd2dfcfb7a01255d00d2225e8d387f1957d5b0116a17d15e15a44f3366f43b
