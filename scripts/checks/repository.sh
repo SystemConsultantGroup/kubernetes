@@ -316,12 +316,18 @@ alumni_render="$TEMPORARY_DIRECTORY/alumni-private.yaml"
 validate_render "$alumni_render" alumni-production --values "$alumni_private_metadata" "${alumni_args[@]}"
 [[ $(yq eval-all '[select(.kind == "ExternalSecret")] | length' "$alumni_render") == 3 ]]
 [[ $(yq eval-all '[select(.kind == "Deployment")] | length' "$alumni_render") == 3 ]]
-[[ $(yq eval-all -rN 'select(.kind == "Deployment" and .metadata.name == "alumni-be") | .spec.strategy.type' "$alumni_render") == Recreate ]]
-[[ $(yq eval-all -rN 'select(.kind == "Deployment" and .metadata.name == "alumni-be") | .spec.strategy | has("rollingUpdate")' "$alumni_render") == false ]]
 [[ $(yq eval-all -rN 'select(.kind == "Deployment" and .metadata.name == "alumni-be") | .spec.template.spec.containers[0].env[] | select(.name == "JAVA_TOOL_OPTIONS") | .value' "$alumni_render") == '-Xms128m -Xmx512m' ]]
-for workload in user admin; do
-  [[ $(WORKLOAD="alumni-$workload" yq eval-all -rN 'select(.kind == "Deployment" and .metadata.name == strenv(WORKLOAD)) | .spec | has("strategy")' "$alumni_render") == false ]]
+for workload in user admin be; do
+  [[ $(WORKLOAD="alumni-$workload" yq eval-all -rN 'select(.kind == "Deployment" and .metadata.name == strenv(WORKLOAD)) | .spec.strategy.type' "$alumni_render") == RollingUpdate ]]
+  [[ $(WORKLOAD="alumni-$workload" yq eval-all -rN 'select(.kind == "Deployment" and .metadata.name == strenv(WORKLOAD)) | .spec.strategy.rollingUpdate.maxUnavailable' "$alumni_render") == 0 ]]
+  [[ $(WORKLOAD="alumni-$workload" yq eval-all -rN 'select(.kind == "Deployment" and .metadata.name == strenv(WORKLOAD)) | .spec.strategy.rollingUpdate.maxSurge' "$alumni_render") == 1 ]]
+  [[ $(WORKLOAD="alumni-$workload" yq eval-all -rN 'select(.kind == "Deployment" and .metadata.name == strenv(WORKLOAD)) | .spec.template.spec.containers[0].lifecycle.preStop.sleep.seconds' "$alumni_render") == 5 ]]
 done
+alumni_recreate_render="$TEMPORARY_DIRECTORY/alumni-recreate.yaml"
+validate_render "$alumni_recreate_render" alumni-production --values "$alumni_private_metadata" "${alumni_args[@]}" --set-string be.deploymentStrategy=Recreate
+[[ $(yq eval-all -rN 'select(.kind == "Deployment" and .metadata.name == "alumni-be") | .spec.strategy.type' "$alumni_recreate_render") == Recreate ]]
+[[ $(yq eval-all -rN 'select(.kind == "Deployment" and .metadata.name == "alumni-be") | .spec.strategy | has("rollingUpdate")' "$alumni_recreate_render") == false ]]
+[[ $(yq eval-all -rN 'select(.kind == "Deployment" and .metadata.name == "alumni-be") | .spec.template.spec.containers[0] | has("lifecycle")' "$alumni_recreate_render") == false ]]
 if helm template alumni-production argocd/charts/application --values "$alumni_private_metadata" "${alumni_args[@]}" --set-string be.deploymentStrategy=Invalid >/dev/null 2>&1; then
   echo "Invalid deployment strategy was accepted" >&2
   exit 1

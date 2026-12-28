@@ -23,6 +23,7 @@
     {{- $image := required (printf "workload %q has no image lock" $name) $workload.image -}}
     {{- if not $certificatesOnly -}}
     {{- $resourceName := include "application.workloadName" (dict "root" $ "workload" $name) -}}
+    {{- $strategy := $workload.deploymentStrategy | default "RollingUpdate" -}}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -43,10 +44,13 @@ metadata:
 spec:
   replicas: {{ ternary 1 ($workload.replicas | default 1) (eq $instanceType "preview") }}
   revisionHistoryLimit: {{ index (dict "production" 3 "testing" 1 "preview" 0) $instanceType }}
-  {{- with $workload.deploymentStrategy }}
   strategy:
-    type: {{ . | quote }}
-  {{- end }}
+    type: {{ $strategy | quote }}
+    {{- if eq $strategy "RollingUpdate" }}
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+    {{- end }}
   selector:
     matchLabels:
       app.kubernetes.io/name: {{ $name | quote }}
@@ -107,6 +111,12 @@ spec:
           {{- with $workload.readinessProbe }}
           readinessProbe:
             {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- if and (eq $strategy "RollingUpdate") $workload.http }}
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5
           {{- end }}
     {{- with $workload.http }}
 ---

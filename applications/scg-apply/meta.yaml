@@ -26,7 +26,6 @@ fe:
               value: /
 be:
   replicas: 1
-  deploymentStrategy: Recreate
   runAsUser: 1000
   runAsGroup: 1000
   readinessProbe:

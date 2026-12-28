@@ -81,6 +81,12 @@ identifies the workload and pull request.
 
 ## `deploymentStrategy`
 
+The default strategy is `RollingUpdate` with `maxUnavailable: 0` and
+`maxSurge: 1`, so Kubernetes starts a replacement Pod and waits for its
+`readinessProbe` before terminating the old Pod. HTTP workloads using
+`RollingUpdate` also receive a 5-second `preStop` sleep so Envoy Gateway can
+drain endpoints before `SIGTERM` arrives.
+
 Use `deploymentStrategy: Recreate` if the old Pods must stop before their
 replacements start. This causes downtime. It doesn't enforce a single replica
 or replace database migration locking.

@@ -25,7 +25,6 @@ admin:
     tcpSocket:
       port: http
 be:
-  deploymentStrategy: Recreate
   http:
     port: 8000
     domain: api.alumni.scg.skku.ac.kr

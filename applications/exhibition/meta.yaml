@@ -4,6 +4,9 @@ manager:
     domain: manage.exhibition.scg.sh
     allowCIDRs:
       - 115.145.150.0/24
+  readinessProbe:
+    tcpSocket:
+      port: http
 backend:
   http:
     port: 8080
@@ -21,6 +24,9 @@ backend:
                 replacePrefixMatch: /
         timeouts:
           request: 600s
+  readinessProbe:
+    tcpSocket:
+      port: http
 frontend:
   http:
     port: 3000
@@ -34,3 +40,6 @@ frontend:
       - aiswm.exhb.scg.skku.ac.kr
       - eeegrd.exhibition.scg.sh
       - eeegrd.skku.edu
+  readinessProbe:
+    tcpSocket:
+      port: http
