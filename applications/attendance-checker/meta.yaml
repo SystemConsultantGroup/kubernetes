@@ -29,6 +29,10 @@ be:
   env:
     - name: JAVA_TOOL_OPTIONS
       value: "-Xms128m -Xmx512m"
+    - name: WIFI_ROUTER_PROVIDER
+      value: https
+    - name: WIFI_ROUTER_HOST_OVERRIDES
+      value: router.scg.sh=activity.router.scg.sh
   resources:
     requests:
       cpu: 250m
