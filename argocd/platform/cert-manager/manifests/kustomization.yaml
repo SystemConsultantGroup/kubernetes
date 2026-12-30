@@ -6,3 +6,4 @@ resources:
   - bindizr-issuer.yaml
   - platform-wildcard-certificate.yaml
   - application-wildcard-certificate.yaml
+  - exhibition-wildcard-certificate.yaml

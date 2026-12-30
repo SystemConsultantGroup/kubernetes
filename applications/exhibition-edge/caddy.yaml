@@ -1,0 +1,194 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: exhibition-edge-caddyfile
+  labels:
+    app.kubernetes.io/name: exhibition-edge
+    app.kubernetes.io/part-of: exhibition-edge
+data:
+  Caddyfile: |
+    {
+      admin off
+      http_port 8080
+      https_port 8443
+      email scg@scg.skku.ac.kr
+      on_demand_tls {
+        ask http://exhibition-backend.exhibition-production.svc.cluster.local/internal/verify-domain
+      }
+    }
+
+    # Internal probe endpoint for Kubernetes readiness and liveness checks.
+    :8081 {
+      respond /healthz 200
+    }
+
+    # Plaintext port 80 entrypoint for ACME HTTP-01 challenges and HTTPS redirect.
+    # Caddy handles /.well-known/acme-challenge/* automatically before this route.
+    http://:8080 {
+      redir https://{http.request.host}{http.request.uri} permanent
+    }
+
+    # Wildcard *.exhibition.scg.sh traffic already TLS-terminated at Envoy Gateway.
+    http://:8082 {
+      reverse_proxy http://exhibition-frontend.exhibition-production.svc.cluster.local:80 {
+        header_up Host {http.request.host}
+        header_up X-Forwarded-Host {http.request.host}
+        header_up X-Forwarded-Proto https
+      }
+    }
+
+    # Arbitrary custom domains forwarded from Envoy Gateway TLS passthrough.
+    https://:8443 {
+      tls {
+        on_demand
+      }
+      reverse_proxy http://exhibition-frontend.exhibition-production.svc.cluster.local:80 {
+        header_up Host {http.request.host}
+        header_up X-Forwarded-Host {http.request.host}
+        header_up X-Forwarded-Proto https
+      }
+    }
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: exhibition-edge-caddy-data
+  labels:
+    app.kubernetes.io/name: exhibition-edge
+    app.kubernetes.io/part-of: exhibition-edge
+spec:
+  storageClassName: local-data
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: exhibition-edge
+  labels:
+    app.kubernetes.io/name: exhibition-edge
+    app.kubernetes.io/part-of: exhibition-edge
+  annotations:
+    reloader.stakater.com/auto: "true"
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: exhibition-edge
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: exhibition-edge
+        app.kubernetes.io/part-of: exhibition-edge
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: caddy
+          image: docker.io/library/caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+          imagePullPolicy: IfNotPresent
+          args:
+            - caddy
+            - run
+            - --config
+            - /etc/caddy/Caddyfile
+            - --adapter
+            - caddyfile
+          env:
+            - name: XDG_DATA_HOME
+              value: /data
+            - name: XDG_CONFIG_HOME
+              value: /config
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+            - name: health
+              containerPort: 8081
+              protocol: TCP
+            - name: wildcard
+              containerPort: 8082
+              protocol: TCP
+            - name: https
+              containerPort: 8443
+              protocol: TCP
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: health
+            initialDelaySeconds: 3
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: health
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: caddyfile
+              mountPath: /etc/caddy
+              readOnly: true
+            - name: caddy-data
+              mountPath: /data
+            - name: caddy-config
+              mountPath: /config
+      volumes:
+        - name: caddyfile
+          configMap:
+            name: exhibition-edge-caddyfile
+        - name: caddy-data
+          persistentVolumeClaim:
+            claimName: exhibition-edge-caddy-data
+        - name: caddy-config
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: exhibition-edge
+  labels:
+    app.kubernetes.io/name: exhibition-edge
+    app.kubernetes.io/part-of: exhibition-edge
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: exhibition-edge
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP
+      appProtocol: http
+    - name: wildcard
+      port: 8082
+      targetPort: wildcard
+      protocol: TCP
+      appProtocol: http
+    - name: https
+      port: 443
+      targetPort: https
+      protocol: TCP
