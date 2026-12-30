@@ -14,6 +14,7 @@ use shared HTTPS listeners.
 | `testing-https` | `*.testing.scg.sh` | `application-wildcards-tls` |
 | `preview-https` | `*.preview.scg.sh` | `application-wildcards-tls` |
 | `scg-skku-passthrough` | `*.scg.skku.ac.kr` | TLS passthrough; no backend route is configured |
+| `exhibition-wildcard-https` | `*.exhibition.scg.sh` | `exhibition-wildcard-tls` (restricted to `exhibition-edge`) |
 
 cert-manager creates the shared Secrets in `gateway-system`. The passthrough
 listener has no TLSRoute, publishes no wildcard DNS, and does not cover the

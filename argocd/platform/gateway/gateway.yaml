@@ -72,3 +72,17 @@ spec:
           selector:
             matchLabels:
               gateway.scg.sh/public: "true"
+    - name: exhibition-wildcard-https
+      hostname: "*.exhibition.scg.sh"
+      port: 443
+      protocol: HTTPS
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: exhibition-wildcard-tls
+      allowedRoutes:
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              platform.scg.sh/application: exhibition-edge

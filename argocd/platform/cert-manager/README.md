@@ -131,12 +131,13 @@ vault write auth/kubernetes/role/cert-manager-dns \
 `cert-manager/zerossl-eab` before reconciliation. `zerossl-cloudflare` uses
 these for DNS-01 and ZeroSSL account registration. `zerossl-bindizr` cannot
 generate an account key; it reuses `zerossl-cloudflare-account`. The public
-Gateway uses two wildcard TLS Secrets in `gateway-system`:
+Gateway uses three wildcard TLS Secrets in `gateway-system`:
 
 | Secret | Names covered |
 | --- | --- |
 | `platform-wildcard-tls` | `*.platform.scg.sh` |
 | `application-wildcards-tls` | `*.testing.scg.sh`, `*.preview.scg.sh` |
+| `exhibition-wildcard-tls` | `*.exhibition.scg.sh` |
 
 After Argo CD reconciles, substitute the target Application name below:
 
