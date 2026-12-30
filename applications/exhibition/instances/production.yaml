@@ -11,5 +11,5 @@ backend:
 frontend:
   source:
     repository: https://github.com/SystemConsultantGroup/exhibition-frontend.git
-    revision: "338ffdcb0b7dd8637e19efad683aa27dbb06076a"
-  image: ghcr.io/systemconsultantgroup/exhibition-fe@sha256:18e5494fece44d23773d84ed5721254022858283c80655e610209e8e832a67b6
+    revision: "fb0c332455a149e15e888c10560bf93df7f72006"
+  image: ghcr.io/systemconsultantgroup/exhibition-fe@sha256:d655141e3185e13c0b20e49c3bb5e59c63226c21afaa4e73e7ee3fefa744eb3f
