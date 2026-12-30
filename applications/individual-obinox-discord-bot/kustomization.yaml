@@ -7,4 +7,4 @@ resources:
 images:
   - name: obinox/xpenchan
     newName: docker.io/obinox/xpenchan
-    digest: sha256:9a92888a419ed7bb0cfe41fabae0925b3f6e22d45c702b8d5d2a0834399dcbb3
+    digest: sha256:5311c54db31e8b86d6745a7e1e62deec9e5d59a1285a828579b1da1142ac8963
