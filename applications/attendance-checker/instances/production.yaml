@@ -7,4 +7,4 @@ be:
   source:
     repository: https://github.com/SystemConsultantGroup/attendance-checker-be-prod.git
     revision: bf1beb2b1d9953af4cfdd5bb1740db46f030651d
-  image: docker.io/scgskku/attendance-checker-be-prod@sha256:11c56286a1ab74513333d7198b55a1596964a43617c8415ce59b06ab4e1c7ec0
+  image: docker.io/scgskku/attendance-checker-be-prod@sha256:afc38a43cdb81ab3757aef8650f62f3a00e0a18909c8e2fd47161a35eb116542
