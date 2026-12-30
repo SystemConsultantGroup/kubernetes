@@ -5,9 +5,10 @@ Custom Kustomize application that fronts `exhibition-production` for:
 - Wildcard subdomains under `*.exhibition.scg.sh` (TLS terminated at
   `gateway-system/public` with `exhibition-wildcard-tls`, then forwarded to
   `exhibition-frontend` with original `Host` and forwarding headers preserved).
-- Arbitrary external custom domains pointed to the cluster public IP via DNS A
-  records (TLS passthrough from `gateway-system/public` to Caddy On-Demand TLS
-  with ACME HTTP-01 over port 80).
+- External custom domains under `*.skku.edu` and `*.skku.ac.kr` pointed to the
+  cluster public IP via DNS A records (TLS passthrough from
+  `gateway-system/public` to Caddy On-Demand TLS with ACME HTTP-01 over port
+  80).
 
 ## Domain verification contract
 

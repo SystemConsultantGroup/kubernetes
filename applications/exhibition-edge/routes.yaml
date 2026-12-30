@@ -71,6 +71,9 @@ spec:
       name: public
       namespace: gateway-system
       sectionName: custom-domain-tls
+  hostnames:
+    - "*.skku.edu"
+    - "*.skku.ac.kr"
   rules:
     - backendRefs:
         - group: ""
