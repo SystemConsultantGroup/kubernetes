@@ -15,6 +15,8 @@ use shared HTTPS listeners.
 | `preview-https` | `*.preview.scg.sh` | `application-wildcards-tls` |
 | `scg-skku-passthrough` | `*.scg.skku.ac.kr` | TLS passthrough; no backend route is configured |
 | `exhibition-wildcard-https` | `*.exhibition.scg.sh` | `exhibition-wildcard-tls` (restricted to `exhibition-edge`) |
+| `custom-domain-http` | *(catch-all)* | Plaintext HTTP port 80 for ACME HTTP-01 and HTTPS redirect (restricted to `exhibition-edge`) |
+| `custom-domain-tls` | *(catch-all)* | TLS passthrough for Caddy On-Demand TLS (restricted to `exhibition-edge`) |
 
 cert-manager creates the shared Secrets in `gateway-system`. The passthrough
 listener has no TLSRoute, publishes no wildcard DNS, and does not cover the
