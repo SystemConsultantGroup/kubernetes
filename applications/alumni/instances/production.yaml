@@ -1,13 +1,13 @@
 user:
   source:
-    repository: https://github.com/SystemConsultantGroup/skku-alumni-frontend.git
-    revision: e7f5a8a5c4328ea92c83ce4b416e90a4a98a174e
-  image: ghcr.io/systemconsultantgroup/alumni-platform-user@sha256:67707a985821e334303207d91f307fc1a905d30e3f8de10eba5f7b49cbd926b8
+    repository: https://github.com/SystemConsultantGroup/alumni-fe.git
+    revision: f4d4b7eeaa3e6a1d7108ca07ae0fcb80d8eaa4fb
+  image: ghcr.io/systemconsultantgroup/alumni-platform-user@sha256:c52816ffcdb7b062414d2cd23a1d65140d4f8ccc45025075fee3f3f8a4abf931
 admin:
   source:
-    repository: https://github.com/SystemConsultantGroup/skku-alumni-frontend.git
-    revision: e7f5a8a5c4328ea92c83ce4b416e90a4a98a174e
-  image: ghcr.io/systemconsultantgroup/alumni-platform-admin@sha256:f2890a102da6cb0f4123af508f75c9f0dcd195a076c603a96f8d8f54e94264a7
+    repository: https://github.com/SystemConsultantGroup/alumni-fe.git
+    revision: f4d4b7eeaa3e6a1d7108ca07ae0fcb80d8eaa4fb
+  image: ghcr.io/systemconsultantgroup/alumni-platform-admin@sha256:72256f029007eb3318ef05440b4afd3bc31ee9f754390d260ee5a3def5e22615
 be:
   source:
     repository: https://github.com/SystemConsultantGroup/alumni-be.git
