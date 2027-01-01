@@ -1,13 +1,13 @@
 user:
   source:
     repository: https://github.com/SystemConsultantGroup/alumni-fe.git
-    revision: f4d4b7eeaa3e6a1d7108ca07ae0fcb80d8eaa4fb
-  image: ghcr.io/systemconsultantgroup/alumni-platform-user@sha256:c52816ffcdb7b062414d2cd23a1d65140d4f8ccc45025075fee3f3f8a4abf931
+    revision: 6010e03a32ae2198d6966acb174f86f2e5666c88
+  image: ghcr.io/systemconsultantgroup/alumni-platform-user@sha256:6950c356d4e98ff46c469b172faff07682df1cb34611445825478511daab6be2
 admin:
   source:
     repository: https://github.com/SystemConsultantGroup/alumni-fe.git
-    revision: f4d4b7eeaa3e6a1d7108ca07ae0fcb80d8eaa4fb
-  image: ghcr.io/systemconsultantgroup/alumni-platform-admin@sha256:72256f029007eb3318ef05440b4afd3bc31ee9f754390d260ee5a3def5e22615
+    revision: 6010e03a32ae2198d6966acb174f86f2e5666c88
+  image: ghcr.io/systemconsultantgroup/alumni-platform-admin@sha256:072ea9bec1fffb824f73396711243c996646fbba232c0ef22562cce6046d5699
 be:
   source:
     repository: https://github.com/SystemConsultantGroup/alumni-be.git
