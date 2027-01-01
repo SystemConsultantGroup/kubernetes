@@ -11,5 +11,5 @@ admin:
 be:
   source:
     repository: https://github.com/SystemConsultantGroup/alumni-be.git
-    revision: c1d61ad340b94a1281f2c538cd0c5a0ee7b95499
-  image: ghcr.io/systemconsultantgroup/alumni-platform-be@sha256:0828b44843b4a96a4859cbffe2f060844865b82b25d20e1afad4733c4b0210d4
+    revision: ccdc124f14f881b378c4501ce87133a9387944b7
+  image: ghcr.io/systemconsultantgroup/alumni-platform-be@sha256:f21c88b0bdd9a762038ec82faa72155cec3dd9ea6549137fe354058da924ebe2
