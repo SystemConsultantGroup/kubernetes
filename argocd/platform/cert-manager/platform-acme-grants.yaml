@@ -19,6 +19,12 @@ skkedule.scg.skku.ac.kr:
 api.skkedule.scg.skku.ac.kr:
   zone: scg.skku.ac.kr
   pattern: _acme-challenge.api.skkedule
+skkedule-dev.scg.skku.ac.kr:
+  zone: scg.skku.ac.kr
+  pattern: _acme-challenge.skkedule-dev
+api.skkedule-dev.scg.skku.ac.kr:
+  zone: scg.skku.ac.kr
+  pattern: _acme-challenge.api.skkedule-dev
 swgp.exhb.scg.skku.ac.kr:
   zone: scg.skku.ac.kr
   pattern: _acme-challenge.swgp.exhb

@@ -1,0 +1,48 @@
+fe:
+  runAsUser: 1001
+  runAsGroup: 1001
+  http:
+    port: 3000
+    domain: skkedule-dev.scg.skku.ac.kr
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
+  readinessProbe:
+    tcpSocket:
+      port: http
+be:
+  # Uncoordinated @Scheduled import, in-memory Everytime state, and HttpSession OAuth flow; must stay single-replica.
+  replicas: 1
+  deploymentStrategy: Recreate
+  runAsUser: 1000
+  runAsGroup: 1000
+  http:
+    port: 8080
+    domain: api.skkedule-dev.scg.skku.ac.kr
+    productionOnly: true
+  env:
+    - name: SPRING_PROFILES_ACTIVE
+      value: dev-group
+    # Production already runs the daily course import.
+    - name: COURSEIMPORT_SCHEDULE_ENABLED
+      value: "false"
+    - name: JAVA_TOOL_OPTIONS
+      value: "-Xms128m -Xmx512m"
+    - name: REDIS_HOST
+      value: redis.timetable-planner-dev-storage.svc.cluster.local
+    - name: REDIS_PORT
+      value: "6379"
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      memory: 1Gi
+  readinessProbe:
+    tcpSocket:
+      port: http
+    initialDelaySeconds: 20
+    periodSeconds: 10

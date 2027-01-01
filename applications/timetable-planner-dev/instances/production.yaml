@@ -1,0 +1,10 @@
+fe:
+  source:
+    repository: https://github.com/SystemConsultantGroup/skkedule-fe.git
+    revision: f1aaf26e1d8196b512f92df681e9aeeabf9b474a
+  image: docker.io/scgskku/timetable-planner-fe-dev@sha256:79c86e25cd7789dd366314318fc367f080bf6b133411b3bcb3465b8c07b245e3
+be:
+  source:
+    repository: https://github.com/SystemConsultantGroup/skkedule-be.git
+    revision: 624dd7d7a6d821a9c3718a6f37d21cbf056afb4d
+  image: docker.io/scgskku/timetable-planner-be-dev@sha256:b114d82c68fefcc601e2027b1587b01df58950cdc8cd6978afc30400a71c82d3
